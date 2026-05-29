@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<info>
+	<id>files_readme_extended</id>
+	<name>README Extended</name>
+	<summary>Native header and footer markdown zones for the Nextcloud files app.</summary>
+	<description><![CDATA[
+Adds configurable markdown header and footer zones to folder views in Nextcloud Files.
+The app supports private files and public shares, native text-editor integration with preview fallback,
+and a dedicated admin settings page for filenames and zone behavior.
+]]></description>
+	<version>0.1.1</version>
+	<licence>agpl</licence>
+	<author mail="contact@leon-stadler.com" homepage="https://github.com/LeonStadler">Leon Stadler</author>
+	<namespace>FilesReadmeExtended</namespace>
+	<types>
+		<filesystem/>
+	</types>
+	<category>office</category>
+	<dependencies>
+		<nextcloud min-version="31" max-version="33"/>
+	</dependencies>
+	<settings>
+		<admin>OCA\FilesReadmeExtended\Settings\Admin\Filelist</admin>
+		<admin-section>OCA\FilesReadmeExtended\Settings\Admin\Section</admin-section>
+	</settings>
+</info>

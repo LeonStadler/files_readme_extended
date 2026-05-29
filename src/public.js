@@ -1,0 +1,81 @@
+import { loadState } from '@nextcloud/initial-state'
+import logger from './logger.js'
+import { DomMountController } from './mount/domMount.js'
+import { bindFolderNavigation } from './services/navigation.js'
+import './styles/richWorkspace.scss'
+import { APP_ID, getCurrentPathFromUrl } from './utils/constants.js'
+
+const domMount = new DomMountController(loadState(APP_ID, 'config', {}), 'public')
+
+let onListUpdated = null
+let eventBus = null
+
+/**
+ *
+ * @param path
+ * @param listReplaced
+ */
+function handleLocationChange(path, listReplaced = false) {
+	domMount.onFolderChanged(path ?? getCurrentPathFromUrl(), listReplaced)
+}
+
+/**
+ *
+ */
+async function bindListUpdatedEvent() {
+	try {
+		if (!eventBus) {
+			eventBus = await import('@nextcloud/event-bus')
+		}
+		onListUpdated = ({ folder }) => {
+			const path = folder?.path ?? getCurrentPathFromUrl()
+			handleLocationChange(path, true)
+		}
+		eventBus.subscribe('files:list:updated', onListUpdated)
+	} catch (error) {
+		logger.debug('public files:list:updated subscription failed', { error })
+	}
+}
+
+/**
+ *
+ */
+function initPublic() {
+	if (window.__filesReadmeExtendedPublicInit) {
+		return
+	}
+	window.__filesReadmeExtendedPublicInit = true
+
+	if (typeof OC !== 'undefined') {
+		__webpack_nonce__ = btoa(OC.requestToken || '') // eslint-disable-line
+		__webpack_public_path__ = OC.linkTo(APP_ID, 'js/') // eslint-disable-line
+	}
+
+	bindListUpdatedEvent().catch(() => {})
+
+	bindFolderNavigation((path, listReplaced) => {
+		handleLocationChange(path, listReplaced)
+	})
+
+	domMount.waitForFilesList(80, 250)
+		.then(() => {
+			handleLocationChange()
+		})
+		.catch((error) => {
+			logger.debug('Public files list not ready', { error })
+			setTimeout(() => handleLocationChange(), 400)
+		})
+}
+
+try {
+	initPublic()
+} catch (error) {
+	logger.error('files_readme_extended public init failed', { error })
+}
+
+window.addEventListener('beforeunload', () => {
+	if (onListUpdated && eventBus) {
+		eventBus.unsubscribe('files:list:updated', onListUpdated)
+	}
+	domMount.destroyAll()
+})

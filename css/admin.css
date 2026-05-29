@@ -1,0 +1,68 @@
+#files-readme-extended-settings {
+  max-width: 960px;
+}
+
+#files-readme-extended-settings fieldset {
+  border: 1px solid var(--color-border-maxcontrast);
+  border-radius: 10px;
+  margin-bottom: 16px;
+  padding: 16px;
+  background: var(--color-main-background);
+}
+
+#files-readme-extended-settings legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+
+.files-readme-extended-settings__row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.files-readme-extended-settings__input {
+  min-width: 200px;
+}
+
+.files-readme-extended-settings__list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+
+.files-readme-extended-settings__list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border-dark);
+  border-radius: 8px;
+  margin-bottom: 6px;
+  background: var(--color-background-darker);
+}
+
+.files-readme-extended-settings__basename {
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.files-readme-extended-settings__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.files-readme-extended-settings__actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.files-readme-extended-settings__add {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

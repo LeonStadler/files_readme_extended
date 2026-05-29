@@ -1,0 +1,174 @@
+.files-readme-extended-native-workspace--hidden {
+  display: none !important;
+}
+
+.files-list__header-workspace[data-files-readme-extended-plugin="header"],
+.files-readme-extended-footer-workspace {
+  box-sizing: border-box;
+  padding: 0;
+}
+
+.files-readme-extended-footer-workspace {
+  grid-column: 1 / -1;
+}
+
+.files-readme-extended-footer-wrap {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  clear: both;
+  order: 99999;
+}
+
+#rich-workspace,
+[data-rich-workspace-root] {
+  --files-readme-extended-collapsed-height: 30vh;
+  --files-readme-extended-focused-height: 50vh;
+
+  padding: 0 50px;
+  margin-bottom: -24px;
+  text-align: left;
+  max-height: 0;
+  transition: max-height 0.5s cubic-bezier(0, 1, 0, 1);
+  z-index: 61;
+  position: relative;
+}
+
+.files-readme-extended-footer-workspace [data-rich-workspace-root] {
+  margin-bottom: 0;
+}
+
+#rich-workspace:only-child {
+  margin-bottom: 0;
+}
+
+.rich-workspace--preview {
+  margin-top: var(--default-clickable-area);
+}
+
+#rich-workspace div[contenteditable="false"],
+[data-rich-workspace-root] div[contenteditable="false"] {
+  width: 100%;
+  padding: 0;
+  background-color: var(--color-main-background);
+  opacity: 1;
+  border: none;
+}
+
+#rich-workspace .text-editor,
+[data-rich-workspace-root] .text-editor {
+  height: 100%;
+  position: unset !important;
+  top: auto !important;
+}
+
+#rich-workspace .text-editor__wrapper,
+[data-rich-workspace-root] .text-editor__wrapper {
+  position: unset !important;
+  overflow: visible;
+}
+
+#rich-workspace .text-editor__main,
+[data-rich-workspace-root] .text-editor__main {
+  overflow: visible !important;
+}
+
+#rich-workspace .content-wrapper,
+[data-rich-workspace-root] .content-wrapper {
+  overflow: scroll !important;
+  width: 100%;
+  box-sizing: border-box;
+  max-height: calc(var(--files-readme-extended-collapsed-height, 30vh) - 50px);
+  padding-left: 10px;
+  padding-bottom: 10px;
+}
+
+#rich-workspace.focus .content-wrapper,
+[data-rich-workspace-root].focus .content-wrapper {
+  max-height: calc(var(--files-readme-extended-focused-height, 50vh) - 50px);
+}
+
+.files-readme-extended-readonly-content .markdown-body {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+#rich-workspace:not(.focus) .text-menubar,
+#rich-workspace:not(.focus) .menubar-placeholder--with-slot,
+[data-rich-workspace-root]:not(.focus) .text-menubar,
+[data-rich-workspace-root]:not(.focus) .menubar-placeholder--with-slot {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+#rich-workspace .text-editor__wrapper .ProseMirror,
+[data-rich-workspace-root] .text-editor__wrapper .ProseMirror {
+  padding: 0;
+  margin: 0;
+}
+
+#rich-workspace .editor__content,
+[data-rich-workspace-root] .editor__content {
+  margin: 0;
+}
+
+#rich-workspace.focus,
+[data-rich-workspace-root].focus {
+  max-height: var(--files-readme-extended-focused-height, 50vh);
+}
+
+#rich-workspace:not(.focus),
+[data-rich-workspace-root]:not(.focus) {
+  max-height: var(--files-readme-extended-collapsed-height, 30vh);
+  position: relative;
+  overflow: hidden;
+}
+
+#rich-workspace:not(.focus):not(.empty)::after,
+[data-rich-workspace-root]:not(.focus):not(.empty)::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0),
+    var(--color-main-background)
+  );
+  width: 100%;
+  height: 4em;
+}
+
+#rich-workspace.dark:not(.focus)::after,
+[data-rich-workspace-root].dark:not(.focus)::after {
+  background-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0),
+    var(--color-main-background)
+  );
+}
+
+@media only screen and (max-width: 1024px) {
+  #rich-workspace:not(.focus),
+  [data-rich-workspace-root]:not(.focus) {
+    max-height: var(--files-readme-extended-collapsed-height, 30vh);
+  }
+}
+
+.files-readme-extended-text-workspace__preview {
+  opacity: 0.92;
+  cursor: text;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.files-readme-extended-zone--readonly .rich-workspace--preview {
+  cursor: default;
+  opacity: 1;
+}
