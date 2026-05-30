@@ -1,19 +1,20 @@
 import logger from '../logger.js'
 import {
-    PLUGIN_HEADER_WORKSPACE_ATTR,
-    PLUGIN_HEADER_WORKSPACE_VALUE,
-    syncNativeWorkspaceVisibility,
+	PLUGIN_HEADER_WORKSPACE_ATTR,
+	PLUGIN_HEADER_WORKSPACE_VALUE,
+	hasNativeHeaderWorkspace,
+	syncNativeWorkspaceVisibility,
 } from '../utils/nativeWorkspace.js'
 import {
-    FOOTER_WRAP_CLASS,
-    HOST_CLASS,
-    ZONES,
-    ZONE_MOUNT_SELECTOR,
-    getCurrentPathFromUrl,
-    isFilesAppContext,
-    isViewEnabled,
-    removeMisplacedNativeFooter,
-    removeMisplacedNativeHeader,
+	FOOTER_WRAP_CLASS,
+	HOST_CLASS,
+	ZONES,
+	ZONE_MOUNT_SELECTOR,
+	getCurrentPathFromUrl,
+	isFilesAppContext,
+	isViewEnabled,
+	removeMisplacedNativeFooter,
+	removeMisplacedNativeHeader,
 } from './constants.js'
 
 /** @type {typeof import('vue').default | null} */
@@ -275,7 +276,14 @@ export class DomMountController {
 			`.files-list__header-workspace:not([${PLUGIN_HEADER_WORKSPACE_ATTR}])`,
 		)
 		if (native) {
-			before.insertBefore(anchor, native)
+			const showBothOrder = this.config?.show_both_order || 'custom_above'
+			const placeCustomAfter = this.config?.header_priority_mode === 'native_first'
+				|| (this.config?.header_priority_mode === 'show_both' && showBothOrder === 'native_above')
+			if (placeCustomAfter) {
+				native.after(anchor)
+			} else {
+				before.insertBefore(anchor, native)
+			}
 		} else {
 			before.appendChild(anchor)
 		}
@@ -333,7 +341,7 @@ export class DomMountController {
 	syncNativeWorkspace(list = this.getFilesListElement()) {
 		const headerVm = this.instances.header
 		const visible = !!headerVm?.fileName
-		syncNativeWorkspaceVisibility(visible, list)
+		syncNativeWorkspaceVisibility(visible, list, this.config)
 	}
 
 	detachStaleMounts() {
@@ -427,6 +435,19 @@ export class DomMountController {
 			}
 
 			if (zone === 'header') {
+				const list = this.getFilesListElement()
+				const hideNative = this.config?.disable_workspace === 'true'
+				const priorityMode = this.config?.header_priority_mode || 'custom_first'
+				if (
+					priorityMode === 'native_first'
+					&& !hideNative
+					&& hasNativeHeaderWorkspace(list)
+				) {
+					this.destroyZone(zone)
+					this.syncNativeWorkspace(list)
+					return
+				}
+
 				this.syncNativeWorkspace(this.getFilesListElement())
 			}
 		} catch (error) {

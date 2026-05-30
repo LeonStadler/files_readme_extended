@@ -21,7 +21,24 @@ class LoadAdditionalPublicScriptsListener implements IEventListener {
 
 	public function handle(Event $event): void {
 		Util::addScript('files_readme_extended', 'files_readme_extended-public');
-		$this->initialState->provideInitialState('config', $this->config->getAllAppValue());
+		$config = $this->config->getAllAppValue();
+		$config['render_context'] = [
+			'nc' => [
+				'name' => '',
+				'url' => '',
+				'slogan' => '',
+				'imprintUrl' => '',
+				'privacyUrl' => '',
+				'logoUrl' => '',
+			],
+			'user' => [
+				'current' => [
+					'username' => '',
+					'displayName' => '',
+				],
+			],
+		];
+		$this->initialState->provideInitialState('config', $config);
 		$this->initialState->provideInitialState('textEditorAvailable', false);
 		$this->initialState->provideInitialState('textEditorSingleton', '');
 	}

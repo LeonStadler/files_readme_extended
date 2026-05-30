@@ -7,10 +7,11 @@ export const NATIVE_WORKSPACE_HIDDEN_CLASS = 'files-readme-extended-native-works
 
 /**
  *
+ * @param config
  */
-export function isDisableNativeWorkspace() {
-	const config = loadState(APP_ID, 'config', {})
-	return config.disable_workspace === 'true'
+export function isDisableNativeWorkspace(config = null) {
+	const resolvedConfig = config || loadState(APP_ID, 'config', {})
+	return resolvedConfig?.disable_workspace === 'true'
 }
 
 /**
@@ -32,6 +33,14 @@ function getNativeHeaderWorkspace(list = document.querySelector('.files-list')) 
  *
  * @param list
  */
+export function hasNativeHeaderWorkspace(list = document.querySelector('.files-list')) {
+	return !!getNativeHeaderWorkspace(list)
+}
+
+/**
+ *
+ * @param list
+ */
 export function getPluginHeaderWorkspace(list = document.querySelector('.files-list')) {
 	const before = list?.querySelector('.files-list__before')
 	if (!before) {
@@ -47,14 +56,22 @@ export function getPluginHeaderWorkspace(list = document.querySelector('.files-l
  *
  * @param hasHeaderContent
  * @param list
+ * @param config
  */
-export function syncNativeWorkspaceVisibility(hasHeaderContent, list = document.querySelector('.files-list')) {
+export function syncNativeWorkspaceVisibility(hasHeaderContent, list = document.querySelector('.files-list'), config = null) {
 	const native = getNativeHeaderWorkspace(list)
 	if (!native) {
 		return
 	}
 
-	if (isDisableNativeWorkspace() && hasHeaderContent) {
+	const resolvedConfig = config || loadState(APP_ID, 'config', {})
+	const priorityMode = resolvedConfig?.header_priority_mode || 'custom_first'
+	const shouldHideNative = hasHeaderContent && (
+		isDisableNativeWorkspace(resolvedConfig)
+		|| priorityMode === 'custom_first'
+	)
+
+	if (shouldHideNative) {
 		native.classList.add(NATIVE_WORKSPACE_HIDDEN_CLASS)
 		return
 	}

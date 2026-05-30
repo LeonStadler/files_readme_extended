@@ -1,7 +1,14 @@
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
+import MarkdownIt from 'markdown-it'
+import { applyTemplateVariables, getTemplateVariableExamples } from './utils/templateVariables.js'
 
 document.addEventListener('DOMContentLoaded', () => {
+	const markdown = new MarkdownIt({
+		html: false,
+		linkify: true,
+		breaks: true,
+	})
 	const showNotification = (message, type = 'success') => {
 		if (typeof OC?.Notification?.showTemporary === 'function') {
 			OC.Notification.showTemporary(message)
@@ -18,6 +25,212 @@ document.addEventListener('DOMContentLoaded', () => {
 		const responseStatus = error?.response?.status
 		const reason = responseData?.error ? ` (${responseData.error})` : ''
 		showNotification(`${fallbackMessage}${responseStatus ? ` [${responseStatus}]` : ''}${reason}`, 'error')
+	}
+
+	const state = {
+		config: {},
+		globalFooterRootPaths: [],
+		renderContext: {},
+	}
+
+	const refreshRuntimeConfig = () => {
+		window.dispatchEvent(new CustomEvent('files-readme-extended:config-updated', {
+			detail: {
+				config: { ...state.config },
+			},
+		}))
+	}
+
+	const setConfigValue = (key, value) => {
+		state.config[key] = value
+	}
+
+	const setBasenameMessage = (zone, message = '', type = 'error') => {
+		const element = document.getElementById(`frx-fileslist-message-${zone}`)
+		if (!element) {
+			return
+		}
+		element.textContent = message
+		element.classList.remove('files-readme-extended-settings__message--error', 'files-readme-extended-settings__message--success')
+		if (!message) {
+			return
+		}
+		element.classList.add(type === 'success'
+			? 'files-readme-extended-settings__message--success'
+			: 'files-readme-extended-settings__message--error')
+	}
+
+	const normalizeBasename = (value) => String(value || '')
+		.trim()
+		.replace(/^\.+/, '')
+		.replace(/\.(md|markdown|adoc|asciidoc|html?)$/i, '')
+		.replace(/[^a-zA-Z0-9._-]/g, '')
+
+	const getBasenameList = (zone) => [...document.querySelectorAll(`#frx-fileslist-${zone} .files-readme-extended-settings__list-item[data-filename]`)]
+		.map((item) => String(item.dataset.filename || '').trim())
+		.filter(Boolean)
+
+	const normalizeFolderPath = (value) => {
+		const raw = String(value || '').trim()
+		if (!raw) {
+			return ''
+		}
+		const withLeadingSlash = raw.startsWith('/') ? raw : `/${raw}`
+		const deduped = withLeadingSlash.replace(/\/{2,}/g, '/')
+		const trimmed = deduped.replace(/\/+$/g, '')
+		return trimmed || '/'
+	}
+
+	const debounce = (fn, delayMs) => {
+		let timer = null
+		return (...args) => {
+			if (timer) {
+				clearTimeout(timer)
+			}
+			timer = setTimeout(() => {
+				timer = null
+				fn(...args)
+			}, delayMs)
+		}
+	}
+
+	const buildTemplateContext = () => ({
+		path: state.globalFooterRootPaths[0] || '/',
+		node: null,
+		renderContext: state.renderContext,
+		currentUser: state.renderContext?.user?.current || {},
+		runtimeNc: {
+			name: OCA?.Theming?.name || OC?.theme?.name || '',
+			slogan: OCA?.Theming?.slogan || OC?.theme?.slogan || '',
+			url: window?.location?.origin || '',
+		},
+	})
+
+	const applyConditionalVisibility = () => {
+		const disableWorkspace = state.config.disable_workspace === 'true'
+		const priorityMode = state.config.header_priority_mode || 'custom_first'
+		const globalFooterMode = state.config.global_footer_mode || 'disabled'
+
+		const priorityRow = document.getElementById('frx-header-priority-mode')?.closest('.files-readme-extended-settings__row')
+		const showBothOrderRow = document.getElementById('frx-show-both-order-row')
+		const globalFooterSubtree = document.getElementById('frx-global-footer-subtree-settings')
+		const globalFooterContent = document.getElementById('frx-global-footer-content-wrap')
+		const globalFooterPreview = document.getElementById('frx-global-footer-preview-wrap')
+
+		if (priorityRow) {
+			priorityRow.classList.toggle('files-readme-extended-settings__hidden', disableWorkspace)
+		}
+		if (showBothOrderRow) {
+			const showRow = !disableWorkspace && priorityMode === 'show_both'
+			showBothOrderRow.classList.toggle('files-readme-extended-settings__hidden', !showRow)
+		}
+		if (globalFooterSubtree) {
+			globalFooterSubtree.classList.toggle('files-readme-extended-settings__hidden', globalFooterMode !== 'subtree')
+		}
+		if (globalFooterContent) {
+			globalFooterContent.classList.toggle('files-readme-extended-settings__hidden', globalFooterMode === 'disabled')
+		}
+		if (globalFooterPreview) {
+			globalFooterPreview.classList.toggle('files-readme-extended-settings__hidden', globalFooterMode === 'disabled')
+		}
+	}
+
+	const updateGlobalFooterPreview = () => {
+		const preview = document.getElementById('frx-global-footer-preview')
+		const content = document.getElementById('frx-global-footer-content')
+		if (!preview || !content) {
+			return
+		}
+		const rendered = applyTemplateVariables(content.value || '', buildTemplateContext())
+		preview.innerHTML = rendered.trim()
+			? markdown.render(rendered)
+			: '<p><em>Keine Vorschau verfügbar.</em></p>'
+	}
+
+	const renderTemplateVariableExamples = () => {
+		const rows = [...document.querySelectorAll('#frx-template-variables-body [data-variable]')]
+		if (rows.length === 0) {
+			return
+		}
+		const examples = getTemplateVariableExamples(buildTemplateContext())
+		const map = new Map(examples.map((entry) => [entry.key, entry.example || '']))
+		for (const row of rows) {
+			const variable = row.dataset.variable
+			const cell = row.querySelector('.frx-variable-example')
+			if (!cell) {
+				continue
+			}
+			cell.textContent = map.get(variable) || '-'
+		}
+	}
+
+	const debouncedPreviewUpdate = debounce(updateGlobalFooterPreview, 180)
+
+	const renderGlobalFooterPaths = () => {
+		const list = document.getElementById('frx-global-footer-root-paths')
+		if (!list) {
+			return
+		}
+		list.innerHTML = ''
+		for (const path of state.globalFooterRootPaths) {
+			const item = document.createElement('li')
+			item.className = 'files-readme-extended-settings__list-item files-readme-extended-settings__list-item--path'
+			item.dataset.path = path
+
+			const label = document.createElement('span')
+			label.className = 'files-readme-extended-settings__basename'
+			label.textContent = path
+
+			const actions = document.createElement('div')
+			actions.className = 'files-readme-extended-settings__actions'
+			const removeButton = document.createElement('button')
+			removeButton.type = 'button'
+			removeButton.className = 'frx-global-footer-path-delete icon-delete'
+			removeButton.dataset.path = path
+			removeButton.setAttribute('aria-label', 'Remove')
+			removeButton.addEventListener('click', () => {
+				removeGlobalFooterPath(path)
+			})
+			actions.append(removeButton)
+			item.append(label, actions)
+			list.appendChild(item)
+		}
+	}
+
+	const saveGlobalFooterRootPaths = () => postSetting('global_footer_root_paths', JSON.stringify(state.globalFooterRootPaths))
+		.then(() => {
+			setConfigValue('global_footer_root_paths', [...state.globalFooterRootPaths])
+			setConfigValue('global_footer_root_path', state.globalFooterRootPaths[0] || '')
+			refreshRuntimeConfig()
+			renderGlobalFooterPaths()
+			renderTemplateVariableExamples()
+			updateGlobalFooterPreview()
+		})
+
+	const addGlobalFooterPath = (rawPath) => {
+		const normalizedPath = normalizeFolderPath(rawPath)
+		if (!normalizedPath) {
+			return
+		}
+		if (state.globalFooterRootPaths.includes(normalizedPath)) {
+			showNotification('Ordner ist bereits vorhanden')
+			return
+		}
+		state.globalFooterRootPaths.push(normalizedPath)
+		saveGlobalFooterRootPaths().catch((error) => {
+			state.globalFooterRootPaths = state.globalFooterRootPaths.filter((path) => path !== normalizedPath)
+			handleApiError(error, 'Ordner konnte nicht gespeichert werden')
+		})
+	}
+
+	const removeGlobalFooterPath = (pathToRemove) => {
+		const previous = [...state.globalFooterRootPaths]
+		state.globalFooterRootPaths = state.globalFooterRootPaths.filter((path) => path !== pathToRemove)
+		saveGlobalFooterRootPaths().catch((error) => {
+			state.globalFooterRootPaths = previous
+			renderGlobalFooterPaths()
+			handleApiError(error, 'Ordner konnte nicht entfernt werden')
+		})
 	}
 
 	const updateMoveButtons = (list) => {
@@ -37,7 +250,16 @@ document.addEventListener('DOMContentLoaded', () => {
 		})
 	}
 
-	const buildListItem = (zone, basename) => {
+	const buildListItem = (zone, entryInput) => {
+		const entry = typeof entryInput === 'string'
+			? { name: entryInput, allowHidden: false, ignoreCase: false }
+			: {
+				name: entryInput?.name || '',
+				allowHidden: entryInput?.allowHidden === true,
+				ignoreCase: entryInput?.ignoreCase === true,
+			}
+		const basename = entry.name
+
 		const listItem = document.createElement('li')
 		listItem.id = `frx-fileslist-${zone}-${basename}`
 		listItem.className = 'files-readme-extended-settings__list-item'
@@ -50,6 +272,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
 		const actions = document.createElement('div')
 		actions.className = 'files-readme-extended-settings__actions'
+
+		const hiddenToggle = document.createElement('label')
+		hiddenToggle.className = 'files-readme-extended-settings__hidden-toggle'
+
+		const hiddenCheckbox = document.createElement('input')
+		hiddenCheckbox.type = 'checkbox'
+		hiddenCheckbox.className = 'frx-fileslist-hidden'
+		hiddenCheckbox.dataset.zone = zone
+		hiddenCheckbox.dataset.filename = basename
+		hiddenCheckbox.checked = entry.allowHidden
+
+		const hiddenText = document.createElement('span')
+		hiddenText.textContent = 'Allow hidden (.basename.md)'
+		hiddenToggle.append(hiddenCheckbox, hiddenText)
+
+		const ignoreCaseToggle = document.createElement('label')
+		ignoreCaseToggle.className = 'files-readme-extended-settings__hidden-toggle'
+
+		const ignoreCaseCheckbox = document.createElement('input')
+		ignoreCaseCheckbox.type = 'checkbox'
+		ignoreCaseCheckbox.className = 'frx-fileslist-ignorecase'
+		ignoreCaseCheckbox.dataset.zone = zone
+		ignoreCaseCheckbox.dataset.filename = basename
+		ignoreCaseCheckbox.checked = entry.ignoreCase
+
+		const ignoreCaseText = document.createElement('span')
+		ignoreCaseText.textContent = 'Ignore case (HEADER == header)'
+		ignoreCaseToggle.append(ignoreCaseCheckbox, ignoreCaseText)
 
 		const moveUp = document.createElement('button')
 		moveUp.type = 'button'
@@ -75,7 +325,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		remove.setAttribute('aria-label', 'Remove')
 
 		actions.append(moveUp, moveDown, remove)
-		listItem.append(name, actions)
+		listItem.append(name, hiddenToggle, ignoreCaseToggle, actions)
 		return listItem
 	}
 
@@ -98,9 +348,18 @@ document.addEventListener('DOMContentLoaded', () => {
 		}
 
 		element.addEventListener('change', (event) => {
-			postSetting(key, event.target.checked ? 'true' : 'false')
+			const value = event.target.checked ? 'true' : 'false'
+			postSetting(key, value)
+				.then(() => {
+					setConfigValue(key, value)
+					if (key === 'disable_workspace') {
+						applyConditionalVisibility()
+					}
+					refreshRuntimeConfig()
+				})
 				.catch((error) => {
 					handleApiError(error, 'Einstellung konnte nicht gespeichert werden')
+					event.target.checked = !event.target.checked
 				})
 		})
 	}
@@ -116,22 +375,82 @@ document.addEventListener('DOMContentLoaded', () => {
 			if (!value) {
 				return
 			}
-			postSetting(key, value).catch((error) => {
-				handleApiError(error, 'Höhe konnte nicht gespeichert werden')
-			})
+			postSetting(key, value)
+				.then(() => {
+					setConfigValue(key, value)
+					refreshRuntimeConfig()
+				})
+				.catch((error) => {
+					handleApiError(error, 'Höhe konnte nicht gespeichert werden')
+				})
 		}
 
 		element.addEventListener('change', save)
 		element.addEventListener('blur', save)
 	}
 
+	const bindSelect = (id, key) => {
+		const element = document.getElementById(id)
+		if (!element) {
+			return
+		}
+
+		element.addEventListener('change', () => {
+			const value = element.value
+			postSetting(key, value)
+				.then(() => {
+					setConfigValue(key, value)
+					applyConditionalVisibility()
+					renderTemplateVariableExamples()
+					updateGlobalFooterPreview()
+					refreshRuntimeConfig()
+				})
+				.catch((error) => {
+					handleApiError(error, 'Einstellung konnte nicht gespeichert werden')
+				})
+		})
+	}
+
+	const bindTextarea = (id, key) => {
+		const element = document.getElementById(id)
+		if (!element) {
+			return
+		}
+
+		const save = () => {
+			const value = element.value
+			postSetting(key, value)
+				.then(() => {
+					setConfigValue(key, value)
+					renderTemplateVariableExamples()
+					updateGlobalFooterPreview()
+					refreshRuntimeConfig()
+				})
+				.catch((error) => {
+					handleApiError(error, 'Text konnte nicht gespeichert werden')
+				})
+		}
+
+		element.addEventListener('change', save)
+		element.addEventListener('blur', save)
+		element.addEventListener('input', debouncedPreviewUpdate)
+	}
+
 	bindCheckbox('frx-disable-workspace', 'disable_workspace')
 	bindCheckbox('frx-header-editable', 'header_editable')
 	bindCheckbox('frx-footer-editable', 'footer_editable')
+	bindCheckbox('frx-header-show-fade-overlay', 'header_show_fade_overlay')
+	bindCheckbox('frx-footer-show-fade-overlay', 'footer_show_fade_overlay')
 	bindHeightInput('frx-header-collapsed-height', 'header_collapsed_height')
 	bindHeightInput('frx-header-focused-height', 'header_focused_height')
 	bindHeightInput('frx-footer-collapsed-height', 'footer_collapsed_height')
 	bindHeightInput('frx-footer-focused-height', 'footer_focused_height')
+	bindSelect('frx-header-priority-mode', 'header_priority_mode')
+	bindSelect('frx-show-both-order', 'show_both_order')
+	bindSelect('frx-header-basename-display-mode', 'header_basename_display_mode')
+	bindSelect('frx-footer-basename-display-mode', 'footer_basename_display_mode')
+	bindSelect('frx-global-footer-mode', 'global_footer_mode')
+	bindTextarea('frx-global-footer-content', 'global_footer_content')
 
 	const bindDelete = (element) => {
 		element?.addEventListener('click', (event) => {
@@ -197,6 +516,68 @@ document.addEventListener('DOMContentLoaded', () => {
 
 	document.querySelectorAll('.frx-fileslist-move').forEach(bindMove)
 
+	const bindHiddenToggle = (element) => {
+		element?.addEventListener('change', (event) => {
+			const checkbox = event.currentTarget
+			const zone = checkbox.dataset.zone
+			const fileName = checkbox.dataset.filename
+			const allowHidden = checkbox.checked ? 'true' : 'false'
+			axios.patch(
+				generateUrl(
+					`/apps/files_readme_extended/config/filenames/${encodeURIComponent(zone)}/${encodeURIComponent(fileName)}/hidden/${encodeURIComponent(allowHidden)}`,
+				),
+			).catch((error) => {
+				checkbox.checked = !checkbox.checked
+				handleApiError(error, 'Hidden-Option konnte nicht gespeichert werden')
+			})
+		})
+	}
+
+	document.querySelectorAll('.frx-fileslist-hidden').forEach(bindHiddenToggle)
+
+	const bindIgnoreCaseToggle = (element) => {
+		element?.addEventListener('change', (event) => {
+			const checkbox = event.currentTarget
+			const zone = checkbox.dataset.zone
+			const fileName = checkbox.dataset.filename
+			const ignoreCase = checkbox.checked ? 'true' : 'false'
+			if (!zone || !fileName) {
+				return
+			}
+			if (ignoreCase === 'true') {
+				const duplicates = getBasenameList(zone)
+					.filter((name) => name !== fileName && name.toLowerCase() === fileName.toLowerCase())
+				if (duplicates.length > 0) {
+					checkbox.checked = false
+					const message = `Ignore case nicht moeglich: Konflikt mit ${duplicates.join(', ')}`
+					setBasenameMessage(zone, message, 'error')
+					showNotification(message, 'error')
+					return
+				}
+			}
+			axios.patch(
+				generateUrl(
+					`/apps/files_readme_extended/config/filenames/${encodeURIComponent(zone)}/${encodeURIComponent(fileName)}/ignorecase/${encodeURIComponent(ignoreCase)}`,
+				),
+			).then(() => {
+				setBasenameMessage(zone, '')
+			}).catch((error) => {
+				checkbox.checked = !checkbox.checked
+				const apiError = error?.response?.data?.error
+				const conflicts = error?.response?.data?.conflicts
+				if (apiError === 'ignore_case_conflict' && Array.isArray(conflicts) && conflicts.length > 0) {
+					const message = `Ignore case nicht moeglich: Konflikt mit ${conflicts.join(', ')}`
+					setBasenameMessage(zone, message, 'error')
+					showNotification(message, 'error')
+					return
+				}
+				handleApiError(error, 'Case-Option konnte nicht gespeichert werden')
+			})
+		})
+	}
+
+	document.querySelectorAll('.frx-fileslist-ignorecase').forEach(bindIgnoreCaseToggle)
+
 	const addFilename = (zone, inputId, listId) => {
 		const submit = document.getElementById(`frx-fileslist-submit-${zone}`)
 		const input = document.getElementById(inputId)
@@ -210,6 +591,19 @@ document.addEventListener('DOMContentLoaded', () => {
 			if (!rawValue) {
 				return
 			}
+			const normalizedBasename = normalizeBasename(rawValue)
+			if (!normalizedBasename) {
+				setBasenameMessage(zone, 'Ungueltiger Basename', 'error')
+				showNotification('Ungueltiger Basename', 'error')
+				return
+			}
+			const existing = getBasenameList(zone)
+			if (existing.includes(normalizedBasename)) {
+				const message = `Basename ${normalizedBasename} ist bereits vorhanden`
+				setBasenameMessage(zone, message, 'error')
+				showNotification(message, 'error')
+				return
+			}
 
 			axios
 				.put(
@@ -220,20 +614,46 @@ document.addEventListener('DOMContentLoaded', () => {
 				.then((response) => {
 					const basename = response.data?.basename || rawValue.replace(/\.(md|markdown)$/i, '')
 					if (document.getElementById(`frx-fileslist-${zone}-${basename}`)) {
+						const message = `Basename ${basename} ist bereits vorhanden`
+						setBasenameMessage(zone, message, 'error')
+						showNotification(message, 'error')
 						input.value = ''
 						return
 					}
 
-					const listItem = buildListItem(zone, basename)
+					const listItem = buildListItem(zone, response.data?.entry || basename)
 					list.appendChild(listItem)
 					bindDelete(listItem.querySelector('.frx-fileslist-delete'))
 					bindMove(listItem.querySelectorAll('.frx-fileslist-move')[0])
 					bindMove(listItem.querySelectorAll('.frx-fileslist-move')[1])
+					bindHiddenToggle(listItem.querySelector('.frx-fileslist-hidden'))
+					bindIgnoreCaseToggle(listItem.querySelector('.frx-fileslist-ignorecase'))
 					updateMoveButtons(list)
+					setBasenameMessage(zone, 'Basename gespeichert', 'success')
 					showNotification('Basename gespeichert')
 					input.value = ''
 				})
 				.catch((error) => {
+					const apiError = error?.response?.data?.error
+					if (apiError === 'duplicate_basename') {
+						const message = `Basename ${normalizedBasename} ist bereits vorhanden`
+						setBasenameMessage(zone, message, 'error')
+						showNotification(message, 'error')
+						return
+					}
+					if (apiError === 'ignore_case_conflict') {
+						const conflicts = error?.response?.data?.conflicts
+						if (Array.isArray(conflicts) && conflicts.length > 0) {
+							const message = `Basename kollidiert mit Ignore case Eintrag: ${conflicts.join(', ')}`
+							setBasenameMessage(zone, message, 'error')
+							showNotification(message, 'error')
+							return
+						}
+						setBasenameMessage(zone, 'Ignore case Konflikt mit bestehendem Basename', 'error')
+						showNotification('Ignore case Konflikt mit bestehendem Basename', 'error')
+						return
+					}
+					setBasenameMessage(zone, 'Basename konnte nicht hinzugefuegt werden', 'error')
 					handleApiError(error, 'Basename konnte nicht hinzugefügt werden')
 				})
 		})
@@ -243,4 +663,95 @@ document.addEventListener('DOMContentLoaded', () => {
 	addFilename('footer', 'frx-fileslist-name-footer', 'frx-fileslist-footer')
 	updateMoveButtons(document.getElementById('frx-fileslist-header'))
 	updateMoveButtons(document.getElementById('frx-fileslist-footer'))
+
+	const globalFooterMode = document.getElementById('frx-global-footer-mode')
+	const disableWorkspace = document.getElementById('frx-disable-workspace')
+	const settingsRoot = document.getElementById('files-readme-extended-settings')
+	const headerPriorityMode = document.getElementById('frx-header-priority-mode')
+	const showBothOrder = document.getElementById('frx-show-both-order')
+	const addRootPathButton = document.getElementById('frx-global-footer-root-path-add')
+	const rootPathInput = document.getElementById('frx-global-footer-root-path-input')
+	const pickRootPathButton = document.getElementById('frx-global-footer-root-path-pick')
+	const globalFooterContent = document.getElementById('frx-global-footer-content')
+	const headerFadeOverlay = document.getElementById('frx-header-show-fade-overlay')
+	const footerFadeOverlay = document.getElementById('frx-footer-show-fade-overlay')
+	const headerBasenameDisplayMode = document.getElementById('frx-header-basename-display-mode')
+	const footerBasenameDisplayMode = document.getElementById('frx-footer-basename-display-mode')
+
+	if (settingsRoot?.dataset?.renderContext) {
+		try {
+			const parsed = JSON.parse(settingsRoot.dataset.renderContext)
+			if (parsed && typeof parsed === 'object') {
+				state.renderContext = parsed
+			}
+		} catch {
+			state.renderContext = {}
+		}
+	}
+
+	setConfigValue('disable_workspace', disableWorkspace?.checked ? 'true' : 'false')
+	setConfigValue('header_priority_mode', headerPriorityMode?.value || 'custom_first')
+	setConfigValue('show_both_order', showBothOrder?.value || 'custom_above')
+	setConfigValue('global_footer_mode', globalFooterMode?.value || 'disabled')
+	setConfigValue('global_footer_content', globalFooterContent?.value || '')
+	setConfigValue('header_show_fade_overlay', headerFadeOverlay?.checked ? 'true' : 'false')
+	setConfigValue('footer_show_fade_overlay', footerFadeOverlay?.checked ? 'true' : 'false')
+	setConfigValue('header_basename_display_mode', headerBasenameDisplayMode?.value || 'highest_only')
+	setConfigValue('footer_basename_display_mode', footerBasenameDisplayMode?.value || 'highest_only')
+
+	const initialRootPaths = [...document.querySelectorAll('#frx-global-footer-root-paths [data-path]')]
+		.map((element) => normalizeFolderPath(element.dataset.path))
+		.filter(Boolean)
+	state.globalFooterRootPaths = [...new Set(initialRootPaths)]
+	setConfigValue('global_footer_root_paths', [...state.globalFooterRootPaths])
+	setConfigValue('global_footer_root_path', state.globalFooterRootPaths[0] || '')
+
+	renderGlobalFooterPaths()
+	applyConditionalVisibility()
+	renderTemplateVariableExamples()
+	updateGlobalFooterPreview()
+
+	addRootPathButton?.addEventListener('click', () => {
+		const value = rootPathInput?.value || ''
+		addGlobalFooterPath(value)
+		if (rootPathInput) {
+			rootPathInput.value = ''
+		}
+	})
+
+	rootPathInput?.addEventListener('keydown', (event) => {
+		if (event.key !== 'Enter') {
+			return
+		}
+		event.preventDefault()
+		addRootPathButton?.click()
+	})
+
+	pickRootPathButton?.addEventListener('click', () => {
+		const fallback = () => {
+			const selected = window.prompt('Ordnerpfad eingeben (z. B. /Documents/Projects):', '/')
+			if (selected) {
+				addGlobalFooterPath(selected)
+			}
+		}
+		if (typeof OC?.dialogs?.filepicker !== 'function') {
+			fallback()
+			return
+		}
+		try {
+			OC.dialogs.filepicker(
+				'Choose folder',
+				(path) => {
+					if (path) {
+						addGlobalFooterPath(path)
+					}
+				},
+				false,
+				'httpd/unix-directory',
+			)
+		} catch (error) {
+			handleApiError(error, 'Ordnerauswahl konnte nicht geöffnet werden')
+			fallback()
+		}
+	})
 })

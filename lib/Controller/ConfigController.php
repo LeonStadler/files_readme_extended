@@ -15,16 +15,30 @@ class ConfigController extends Controller {
 		'disable_workspace',
 		'header_editable',
 		'footer_editable',
+		'show_fade_overlay',
+		'header_show_fade_overlay',
+		'footer_show_fade_overlay',
 		'header_collapsed_height',
 		'header_focused_height',
 		'footer_collapsed_height',
 		'footer_focused_height',
+		'header_priority_mode',
+		'show_both_order',
+		'header_basename_display_mode',
+		'footer_basename_display_mode',
+		'global_footer_mode',
+		'global_footer_root_path',
+		'global_footer_root_paths',
+		'global_footer_content',
 	];
 
 	private const BOOLEAN_KEYS = [
 		'disable_workspace',
 		'header_editable',
 		'footer_editable',
+		'show_fade_overlay',
+		'header_show_fade_overlay',
+		'footer_show_fade_overlay',
 	];
 
 	private const HEIGHT_KEYS = [
@@ -32,6 +46,14 @@ class ConfigController extends Controller {
 		'header_focused_height',
 		'footer_collapsed_height',
 		'footer_focused_height',
+	];
+
+	private const ENUM_KEYS = [
+		'header_priority_mode' => ['custom_first', 'native_first', 'show_both'],
+		'show_both_order' => ['custom_above', 'native_above'],
+		'header_basename_display_mode' => ['highest_only', 'show_all'],
+		'footer_basename_display_mode' => ['highest_only', 'show_all'],
+		'global_footer_mode' => ['disabled', 'override_all', 'subtree', 'if_missing'],
 	];
 
 	private Config $config;
@@ -66,6 +88,10 @@ class ConfigController extends Controller {
 			}
 
 			$this->config->setAppValue($key, $normalized);
+			if ($key === 'show_fade_overlay') {
+				$this->config->setAppValue('header_show_fade_overlay', $normalized);
+				$this->config->setAppValue('footer_show_fade_overlay', $normalized);
+			}
 			return new DataResponse(['key' => $key, 'value' => $normalized]);
 		}
 
@@ -79,6 +105,45 @@ class ConfigController extends Controller {
 			return new DataResponse(['key' => $key, 'value' => $validated]);
 		}
 
+		if (array_key_exists($key, self::ENUM_KEYS)) {
+			$normalized = strtolower(trim((string)$value));
+			if (!in_array($normalized, self::ENUM_KEYS[$key], true)) {
+				return new DataResponse(['error' => 'invalid_enum'], Http::STATUS_BAD_REQUEST);
+			}
+			$this->config->setAppValue($key, $normalized);
+			return new DataResponse(['key' => $key, 'value' => $normalized]);
+		}
+
+		if ($key === 'global_footer_root_path') {
+			$normalizedPath = $this->normalizeFolderPath((string)$value);
+			if ($normalizedPath === null) {
+				return new DataResponse(['error' => 'invalid_path'], Http::STATUS_BAD_REQUEST);
+			}
+			$this->config->setAppValue($key, $normalizedPath);
+			$paths = $normalizedPath === '' ? [] : [$normalizedPath];
+			$this->config->setAppValue('global_footer_root_paths', json_encode($paths));
+			return new DataResponse(['key' => $key, 'value' => $normalizedPath, 'paths' => $paths]);
+		}
+
+		if ($key === 'global_footer_root_paths') {
+			$normalizedPaths = $this->normalizeFolderPathList($value);
+			if ($normalizedPaths === null) {
+				return new DataResponse(['error' => 'invalid_path'], Http::STATUS_BAD_REQUEST);
+			}
+			$this->config->setAppValue($key, json_encode($normalizedPaths));
+			$this->config->setAppValue('global_footer_root_path', $normalizedPaths[0] ?? '');
+			return new DataResponse(['key' => $key, 'value' => $normalizedPaths]);
+		}
+
+		if ($key === 'global_footer_content') {
+			$content = (string)$value;
+			if (mb_strlen($content) > 100000) {
+				return new DataResponse(['error' => 'content_too_large'], Http::STATUS_BAD_REQUEST);
+			}
+			$this->config->setAppValue($key, $content);
+			return new DataResponse(['key' => $key, 'value' => $content]);
+		}
+
 		return new DataResponse(['error' => 'invalid_key'], Http::STATUS_BAD_REQUEST);
 	}
 
@@ -88,12 +153,11 @@ class ConfigController extends Controller {
 			return new DataResponse(['error' => 'invalid'], Http::STATUS_BAD_REQUEST);
 		}
 
-		$list = $this->getZoneBasenames($zone);
-		$index = array_search($basename, $list, true);
-
-		if ($index !== false) {
-			array_splice($list, $index, 1);
-			$this->setZoneBasenames($zone, $list);
+		$entries = $this->getZoneBasenameEntries($zone);
+		$index = $this->findEntryIndexByName($entries, $basename);
+		if ($index >= 0) {
+			array_splice($entries, $index, 1);
+			$this->setZoneBasenameEntries($zone, $entries);
 		}
 
 		return new DataResponse(['success' => true]);
@@ -105,14 +169,21 @@ class ConfigController extends Controller {
 			return new DataResponse(['error' => 'invalid'], Http::STATUS_BAD_REQUEST);
 		}
 
-		$list = $this->getZoneBasenames($zone);
-
-		if (!in_array($basename, $list, true)) {
-			$list[] = $basename;
-			$this->setZoneBasenames($zone, $list);
+		$entries = $this->getZoneBasenameEntries($zone);
+		if ($this->findEntryIndexByName($entries, $basename) < 0) {
+			$entries[] = [
+				'name' => $basename,
+				'allowHidden' => false,
+				'ignoreCase' => false,
+			];
+			$this->setZoneBasenameEntries($zone, $entries);
 		}
 
-		return new DataResponse(['success' => true, 'basename' => $basename]);
+		return new DataResponse([
+			'success' => true,
+			'basename' => $basename,
+			'entry' => $this->getZoneBasenameEntry($zone, $basename),
+		]);
 	}
 
 	public function moveFileName(string $zone, string $file, string $direction): DataResponse {
@@ -122,31 +193,91 @@ class ConfigController extends Controller {
 			return new DataResponse(['error' => 'invalid'], Http::STATUS_BAD_REQUEST);
 		}
 
-		$list = $this->getZoneBasenames($zone);
-		$index = array_search($basename, $list, true);
-		if ($index === false) {
+		$entries = $this->getZoneBasenameEntries($zone);
+		$index = $this->findEntryIndexByName($entries, $basename);
+		if ($index < 0) {
 			return new DataResponse(['error' => 'not_found'], Http::STATUS_NOT_FOUND);
 		}
 
 		$targetIndex = $direction === 'up' ? $index - 1 : $index + 1;
-		if ($targetIndex < 0 || $targetIndex >= count($list)) {
+		if ($targetIndex < 0 || $targetIndex >= count($entries)) {
 			return new DataResponse([
 				'success' => true,
 				'basename' => $basename,
-				'items' => array_values($list),
+				'items' => array_values($entries),
 			]);
 		}
 
-		$swap = $list[$targetIndex];
-		$list[$targetIndex] = $list[$index];
-		$list[$index] = $swap;
+		$swap = $entries[$targetIndex];
+		$entries[$targetIndex] = $entries[$index];
+		$entries[$index] = $swap;
 
-		$this->setZoneBasenames($zone, $list);
+		$this->setZoneBasenameEntries($zone, $entries);
 
 		return new DataResponse([
 			'success' => true,
 			'basename' => $basename,
-			'items' => array_values($list),
+			'items' => array_values($entries),
+		]);
+	}
+
+	/**
+	 * @param mixed $allowHidden
+	 */
+	public function setFileNameHidden(string $zone, string $file, $allowHidden): DataResponse {
+		$basename = $this->sanitizeBasename($file);
+		if ($basename === '' || !$this->isValidZone($zone)) {
+			return new DataResponse(['error' => 'invalid'], Http::STATUS_BAD_REQUEST);
+		}
+
+		$hidden = $this->normalizeBoolean($allowHidden);
+		if ($hidden === null) {
+			return new DataResponse(['error' => 'invalid_boolean'], Http::STATUS_BAD_REQUEST);
+		}
+
+		$entries = $this->getZoneBasenameEntries($zone);
+		$index = $this->findEntryIndexByName($entries, $basename);
+		if ($index < 0) {
+			return new DataResponse(['error' => 'not_found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$entries[$index]['allowHidden'] = $hidden === 'true';
+		$this->setZoneBasenameEntries($zone, $entries);
+
+		return new DataResponse([
+			'success' => true,
+			'basename' => $basename,
+			'entry' => $entries[$index],
+		]);
+	}
+
+	/**
+	 * @param mixed $ignoreCase
+	 */
+	public function setFileNameIgnoreCase(string $zone, string $file, $ignoreCase): DataResponse {
+		$basename = $this->sanitizeBasename($file);
+		if ($basename === '' || !$this->isValidZone($zone)) {
+			return new DataResponse(['error' => 'invalid'], Http::STATUS_BAD_REQUEST);
+		}
+
+		$normalized = $this->normalizeBoolean($ignoreCase);
+		if ($normalized === null) {
+			return new DataResponse(['error' => 'invalid_boolean'], Http::STATUS_BAD_REQUEST);
+		}
+
+		$entries = $this->getZoneBasenameEntries($zone);
+		$index = $this->findEntryIndexByName($entries, $basename);
+		if ($index < 0) {
+			return new DataResponse(['error' => 'not_found'], Http::STATUS_NOT_FOUND);
+		}
+
+		$entries[$index]['ignoreCase'] = $normalized === 'true';
+		$this->setZoneBasenameEntries($zone, $entries);
+
+		return new DataResponse([
+			'success' => true,
+			'basename' => $basename,
+			'entry' => $entries[$index],
 		]);
 	}
 
@@ -163,26 +294,77 @@ class ConfigController extends Controller {
 	}
 
 	/**
-	 * @return array<int, string>
+	 * @return array<int, array{name: string, allowHidden: bool, ignoreCase: bool}>
 	 */
-	private function getZoneBasenames(string $zone): array {
+	private function getZoneBasenameEntries(string $zone): array {
 		$configKey = $zone === 'header' ? 'fileslist_header' : 'fileslist_footer';
 		$list = json_decode($this->config->getAppValue($configKey), true);
 		if (!is_array($list)) {
 			return [];
 		}
+		$entries = [];
+		foreach ($list as $entry) {
+			if (is_string($entry)) {
+				$name = $this->sanitizeBasename($entry);
+				if ($name === '') {
+					continue;
+				}
+				$entries[] = [
+					'name' => $name,
+					'allowHidden' => false,
+					'ignoreCase' => false,
+				];
+				continue;
+			}
 
-		return array_values(array_filter(array_map(static function ($entry) {
-			return is_string($entry) ? $entry : '';
-		}, $list)));
+			if (!is_array($entry)) {
+				continue;
+			}
+			$name = $this->sanitizeBasename((string)($entry['name'] ?? ''));
+			if ($name === '') {
+				continue;
+			}
+			$entries[] = [
+				'name' => $name,
+				'allowHidden' => (bool)($entry['allowHidden'] ?? false),
+				'ignoreCase' => (bool)($entry['ignoreCase'] ?? false),
+			];
+		}
+
+		return array_values($entries);
 	}
 
 	/**
-	 * @param array<int, string> $list
+	 * @param array<int, array{name: string, allowHidden: bool, ignoreCase: bool}> $list
 	 */
-	private function setZoneBasenames(string $zone, array $list): void {
+	private function setZoneBasenameEntries(string $zone, array $list): void {
 		$configKey = $zone === 'header' ? 'fileslist_header' : 'fileslist_footer';
 		$this->config->setAppValue($configKey, json_encode(array_values($list)));
+	}
+
+	/**
+	 * @param array<int, array{name: string, allowHidden: bool, ignoreCase: bool}> $entries
+	 */
+	private function findEntryIndexByName(array $entries, string $basename): int {
+		foreach ($entries as $index => $entry) {
+			if (($entry['name'] ?? '') === $basename) {
+				return $index;
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * @return array{name: string, allowHidden: bool, ignoreCase: bool}|null
+	 */
+	private function getZoneBasenameEntry(string $zone, string $basename): ?array {
+		$entries = $this->getZoneBasenameEntries($zone);
+		foreach ($entries as $entry) {
+			if ($entry['name'] === $basename) {
+				return $entry;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -218,5 +400,52 @@ class ConfigController extends Controller {
 		}
 
 		return null;
+	}
+
+	private function normalizeFolderPath(string $value): ?string {
+		$value = trim($value);
+		if ($value === '') {
+			return '';
+		}
+		if ($value[0] !== '/') {
+			$value = '/' . $value;
+		}
+		$value = preg_replace('#/+#', '/', $value) ?? $value;
+		$value = rtrim($value, '/');
+		return $value === '' ? '/' : $value;
+	}
+
+	/**
+	 * @param mixed $value
+	 * @return array<int, string>|null
+	 */
+	private function normalizeFolderPathList($value): ?array {
+		$list = $value;
+		if (is_string($list)) {
+			$decoded = json_decode($list, true);
+			if (!is_array($decoded)) {
+				return null;
+			}
+			$list = $decoded;
+		}
+		if (!is_array($list)) {
+			return null;
+		}
+
+		$normalized = [];
+		foreach ($list as $entry) {
+			if (!is_string($entry)) {
+				return null;
+			}
+			$path = $this->normalizeFolderPath($entry);
+			if ($path === null || $path === '') {
+				continue;
+			}
+			if (!in_array($path, $normalized, true)) {
+				$normalized[] = $path;
+			}
+		}
+
+		return $normalized;
 	}
 }

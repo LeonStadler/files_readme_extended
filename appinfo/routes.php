@@ -7,5 +7,7 @@ return [
 		['name' => 'config#addFileName', 'url' => '/config/filenames/{zone}/{file}', 'verb' => 'PUT'],
 		['name' => 'config#removeFileName', 'url' => '/config/filenames/{zone}/{file}', 'verb' => 'DELETE'],
 		['name' => 'config#moveFileName', 'url' => '/config/filenames/{zone}/{file}/move/{direction}', 'verb' => 'PATCH'],
+		['name' => 'config#setFileNameHidden', 'url' => '/config/filenames/{zone}/{file}/hidden/{allowHidden}', 'verb' => 'PATCH'],
+		['name' => 'config#setFileNameIgnoreCase', 'url' => '/config/filenames/{zone}/{file}/ignorecase/{ignoreCase}', 'verb' => 'PATCH'],
 	],
 ];

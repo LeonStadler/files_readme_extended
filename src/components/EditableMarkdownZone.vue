@@ -7,7 +7,8 @@
 			data-rich-workspace-root
 			:class="richWorkspaceClasses"
 			:style="richWorkspaceStyle"
-			@click="onWorkspaceClick">
+			@click="onWorkspaceClick"
+			@focusout.capture="onWorkspaceFocusOut">
 			<div v-if="showReadonlyPreview"
 				class="content-wrapper files-readme-extended-readonly-content">
 				<MarkdownEngine class="rich-workspace--preview files-readme-extended-text-workspace__preview"
@@ -15,15 +16,17 @@
 					:mode="mode"
 					:path="folderPath" />
 			</div>
-			<MarkdownEngine v-else-if="showLoadingPreview"
-				class="rich-workspace--preview files-readme-extended-text-workspace__preview files-readme-extended-text-workspace__preview--loading"
-				:content="previewContent"
-				:mode="mode"
-				:path="folderPath"
-				tabindex="0"
-				role="button"
-				@click.stop="focusEditor"
-				@keydown.enter.prevent="focusEditor" />
+			<div v-else-if="showLoadingPreview"
+				class="content-wrapper files-readme-extended-loading-content">
+				<MarkdownEngine class="rich-workspace--preview files-readme-extended-text-workspace__preview files-readme-extended-text-workspace__preview--loading"
+					:content="previewContent"
+					:mode="mode"
+					:path="folderPath"
+					tabindex="0"
+					role="button"
+					@click.stop="focusEditor"
+					@keydown.enter.prevent="focusEditor" />
+			</div>
 			<component :is="editorComponent"
 				v-if="showEditor"
 				v-show="editorReady"
@@ -58,7 +61,8 @@ export default {
 		},
 		fileNode: {
 			type: Object,
-			required: true,
+			required: false,
+			default: null,
 		},
 		folderPath: {
 			type: String,
@@ -84,6 +88,10 @@ export default {
 			type: String,
 			default: '50vh',
 		},
+		showFadeOverlay: {
+			type: Boolean,
+			default: true,
+		},
 	},
 	data() {
 		return {
@@ -108,6 +116,7 @@ export default {
 				dark: this.darkTheme,
 				empty: !hasContent,
 				'files-readme-extended-zone--readonly': !this.editable,
+				'files-readme-extended-no-fade': !this.showFadeOverlay,
 			}
 		},
 		richWorkspaceStyle() {
@@ -129,17 +138,23 @@ export default {
 			}
 		},
 		showEditor() {
-			return this.editable && this.editorComponent && this.fileInfo
+			return this.editable && this.focus && this.editorComponent && this.fileInfo
 		},
 		showReadonlyPreview() {
-			return !this.editable
+			return !this.editable || !this.focus
 		},
 		showLoadingPreview() {
-			return this.editable && this.showEditor && !this.editorReady
+			return this.editable && this.focus && this.editorComponent && !this.editorReady
 		},
 	},
 	watch: {
-		fileNode() {
+		fileNode(nextNode, previousNode) {
+			if (
+				(nextNode?.fileid || null) === (previousNode?.fileid || null)
+				&& (nextNode?.path || null) === (previousNode?.path || null)
+			) {
+				return
+			}
 			this.resetEditor()
 		},
 		folderPath() {
@@ -200,7 +215,7 @@ export default {
 			this.setFocused(true)
 		},
 		onWorkspaceClick(event) {
-			if (!this.editable) {
+			if (!this.editable || !this.fileInfo) {
 				return
 			}
 			const root = this.getRichWorkspaceRoot()
@@ -209,9 +224,21 @@ export default {
 			}
 			this.focusEditor()
 		},
+		onWorkspaceFocusOut(event) {
+			if (!this.focus) {
+				return
+			}
+			const root = this.getRichWorkspaceRoot()
+			const next = event.relatedTarget
+			if (root && next && root.contains(next)) {
+				return
+			}
+			this.setFocused(false)
+			this.$emit('request-refresh')
+		},
 		setFocused(value) {
 			this.focus = value
-			this.hideMenu = value
+			this.hideMenu = !value
 			if (value) {
 				this.unlistenKeydownEvents()
 			} else {
@@ -222,6 +249,7 @@ export default {
 			if (!this.editable || !this.editorComponent) {
 				return
 			}
+			this.setFocused(true)
 			this.$nextTick(() => {
 				const root = this.getRichWorkspaceRoot()
 				const editable = root?.querySelector('.ProseMirror') || root?.querySelector('[contenteditable=true]')

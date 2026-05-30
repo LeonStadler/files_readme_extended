@@ -9,6 +9,7 @@ const domMount = new DomMountController(loadState(APP_ID, 'config', {}), 'privat
 
 let onListUpdated = null
 let eventBus = null
+let onConfigUpdated = null
 
 /**
  *
@@ -65,6 +66,18 @@ function init() {
 			logger.debug('Files list not ready for DOM mount', { error })
 			setTimeout(() => handleLocationChange(), 400)
 		})
+
+	onConfigUpdated = (event) => {
+		const nextConfig = event?.detail?.config
+		if (!nextConfig || typeof nextConfig !== 'object') {
+			return
+		}
+		domMount.updateConfig({
+			...(domMount.config || {}),
+			...nextConfig,
+		})
+	}
+	window.addEventListener('files-readme-extended:config-updated', onConfigUpdated)
 }
 
 try {
@@ -76,6 +89,9 @@ try {
 window.addEventListener('beforeunload', () => {
 	if (onListUpdated && eventBus) {
 		eventBus.unsubscribe('files:list:updated', onListUpdated)
+	}
+	if (onConfigUpdated) {
+		window.removeEventListener('files-readme-extended:config-updated', onConfigUpdated)
 	}
 	domMount.destroyAll()
 })

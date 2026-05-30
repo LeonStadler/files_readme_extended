@@ -22,6 +22,10 @@
   flex-wrap: wrap;
 }
 
+.files-readme-extended-settings__hidden {
+  display: none !important;
+}
+
 .files-readme-extended-settings__input {
   min-width: 200px;
 }
@@ -37,6 +41,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
   padding: 6px 8px;
   border: 1px solid var(--color-border-dark);
   border-radius: 8px;
@@ -56,6 +61,14 @@
   flex: 0 0 auto;
 }
 
+.files-readme-extended-settings__hidden-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .files-readme-extended-settings__actions button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -65,4 +78,72 @@
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.files-readme-extended-settings__message {
+  margin-top: 6px;
+  min-height: 18px;
+  color: var(--color-text-maxcontrast);
+}
+
+.files-readme-extended-settings__message--error {
+  color: var(--color-error);
+}
+
+.files-readme-extended-settings__message--success {
+  color: var(--color-success);
+}
+
+.files-readme-extended-settings__textarea {
+  width: 100%;
+  max-width: 100%;
+  min-height: 120px;
+  box-sizing: border-box;
+  margin-top: 8px;
+}
+
+.files-readme-extended-settings__preview-wrap {
+  margin-top: 10px;
+}
+
+.files-readme-extended-settings__preview {
+  border: 1px solid var(--color-border-dark);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--color-main-background);
+  min-height: 70px;
+  overflow: auto;
+  max-height: 320px;
+}
+
+.files-readme-extended-settings__list-item--path {
+  background: var(--color-main-background);
+}
+
+.files-readme-extended-settings__variables {
+  background: var(--color-background-dark);
+  border: 1px solid var(--color-border-dark);
+  border-radius: 8px;
+  padding: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.files-readme-extended-settings__variables-details {
+  margin-top: 8px;
+}
+
+.files-readme-extended-settings__variables-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+.files-readme-extended-settings__variables-table th,
+.files-readme-extended-settings__variables-table td {
+  border: 1px solid var(--color-border-dark);
+  padding: 6px 8px;
+  text-align: start;
+  vertical-align: top;
 }
