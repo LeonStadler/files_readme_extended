@@ -49,7 +49,10 @@ Basis: `/apps/files_readme_extended`
 - `header_priority_mode`
 - `show_both_order`
 - `header_basename_display_mode`, `footer_basename_display_mode`
-- `global_footer_mode`
+- `global_footer_mode` (Legacy-Kompatibilitaet)
+- `global_footer_apply_mode`
+- `global_footer_scope_mode`
+- `global_footer_scope_path`
 - `global_footer_root_paths` (Array als JSON)
 - `global_footer_content`
 
@@ -57,7 +60,13 @@ Basis: `/apps/files_readme_extended`
 
 - `header_priority_mode = custom_first`
 - `show_both_order = custom_above`
-- `global_footer_mode = disabled`
+- `global_footer_apply_mode = disabled`
+- `global_footer_scope_mode = global`
 - `header/footer_basename_display_mode = highest_only`
 - Heights: `30vh` / `50vh`
 - keine vorbefuellten Basenames
+
+## IgnoreCase-Merge-Semantik
+
+- Aktivierst du `ignoreCase` bei einem Basename, werden bestehende Varianten (`test`, `TEST`, `TeSt`) serverseitig zu einem Eintrag zusammengefuehrt.
+- Fuegst du einen neuen Basename hinzu, der nur in Gross-/Kleinschreibung zu einem bestehenden `ignoreCase=true` Eintrag abweicht, wird zusammengefuehrt statt dupliziert.

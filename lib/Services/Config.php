@@ -11,7 +11,8 @@ class Config {
 	public const DEFAULT_FOCUSED_HEIGHT = '50vh';
 	public const DEFAULT_HEADER_PRIORITY_MODE = 'custom_first';
 	public const DEFAULT_SHOW_BOTH_ORDER = 'custom_above';
-	public const DEFAULT_GLOBAL_FOOTER_MODE = 'disabled';
+	public const DEFAULT_GLOBAL_FOOTER_APPLY_MODE = 'disabled';
+	public const DEFAULT_GLOBAL_FOOTER_SCOPE_MODE = 'global';
 	public const DEFAULT_BASENAME_DISPLAY_MODE = 'highest_only';
 
 	private IConfig $config;
@@ -29,6 +30,93 @@ class Config {
 
 	public function setAppValue(string $key, string $value): void {
 		$this->config->setAppValue($this->appName, $key, $value);
+	}
+
+	public function normalizeBasenameForConfig(string $value): string {
+		$basename = trim($value);
+		$basename = preg_replace('/\.(md|markdown|adoc|asciidoc|html?)$/i', '', $basename) ?? $basename;
+		$basename = preg_replace('/^\.+/', '', $basename) ?? $basename;
+		$basename = preg_replace('/[^a-zA-Z0-9._-]/', '', $basename) ?? '';
+		return $basename;
+	}
+
+	public function normalizeFolderPathForConfig(string $value): string {
+		$value = trim($value);
+		if ($value === '') {
+			return '';
+		}
+		if ($value[0] !== '/') {
+			$value = '/' . $value;
+		}
+		$value = preg_replace('#/+#', '/', $value) ?? $value;
+		$value = rtrim($value, '/');
+		$value = $value === '' ? '/' : $value;
+
+		$segments = explode('/', $value);
+		$normalizedSegments = [];
+		foreach ($segments as $segment) {
+			if ($segment === '' || $segment === '.') {
+				continue;
+			}
+			if ($segment === '..') {
+				return '';
+			}
+			$normalizedSegments[] = $segment;
+		}
+
+		if (count($normalizedSegments) === 0) {
+			return '/';
+		}
+
+		return '/' . implode('/', $normalizedSegments);
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	public function buildRuntimeConfigForView(bool $isPublic = false): array {
+		$all = $this->getAllAppValue();
+		$runtime = [
+			'fileslist_header' => $all['fileslist_header'],
+			'fileslist_footer' => $all['fileslist_footer'],
+			'disable_workspace' => $all['disable_workspace'],
+			'header_editable' => $all['header_editable'],
+			'footer_editable' => $all['footer_editable'],
+			'header_collapsed_height' => $all['header_collapsed_height'],
+			'header_focused_height' => $all['header_focused_height'],
+			'footer_collapsed_height' => $all['footer_collapsed_height'],
+			'footer_focused_height' => $all['footer_focused_height'],
+			'show_fade_overlay' => $all['show_fade_overlay'],
+			'header_show_fade_overlay' => $all['header_show_fade_overlay'],
+			'footer_show_fade_overlay' => $all['footer_show_fade_overlay'],
+			'header_priority_mode' => $all['header_priority_mode'],
+			'show_both_order' => $all['show_both_order'],
+			'header_basename_display_mode' => $all['header_basename_display_mode'],
+			'footer_basename_display_mode' => $all['footer_basename_display_mode'],
+			'global_footer_mode' => $all['global_footer_mode'],
+			'global_footer_apply_mode' => $all['global_footer_apply_mode'],
+			'global_footer_scope_mode' => $all['global_footer_scope_mode'],
+			'global_footer_scope_path' => $all['global_footer_scope_path'],
+			'global_footer_root_path' => $all['global_footer_root_path'],
+			'global_footer_root_paths' => $all['global_footer_root_paths'],
+			'global_footer_content' => '',
+		];
+
+		if (!$isPublic && $all['global_footer_apply_mode'] !== 'disabled') {
+			$runtime['global_footer_content'] = $all['global_footer_content'];
+		}
+
+		if ($isPublic) {
+			$runtime['global_footer_mode'] = 'disabled';
+			$runtime['global_footer_apply_mode'] = 'disabled';
+			$runtime['global_footer_scope_mode'] = 'global';
+			$runtime['global_footer_scope_path'] = '';
+			$runtime['global_footer_root_path'] = '';
+			$runtime['global_footer_root_paths'] = [];
+			$runtime['global_footer_content'] = '';
+		}
+
+		return $runtime;
 	}
 
 	/**
@@ -57,7 +145,13 @@ class Config {
 			'show_both_order' => $this->getAppValue('show_both_order'),
 			'header_basename_display_mode' => $this->getAppValue('header_basename_display_mode'),
 			'footer_basename_display_mode' => $this->getAppValue('footer_basename_display_mode'),
-			'global_footer_mode' => $this->getAppValue('global_footer_mode'),
+			'global_footer_mode' => $this->deriveLegacyGlobalFooterMode(
+				$this->getAppValue('global_footer_apply_mode'),
+				$this->getAppValue('global_footer_scope_mode'),
+			),
+			'global_footer_apply_mode' => $this->getAppValue('global_footer_apply_mode'),
+			'global_footer_scope_mode' => $this->getAppValue('global_footer_scope_mode'),
+			'global_footer_scope_path' => $this->getAppValue('global_footer_scope_path'),
 			'global_footer_root_path' => $globalFooterRootPath,
 			'global_footer_root_paths' => $globalFooterRootPaths,
 			'global_footer_content' => $this->getAppValue('global_footer_content'),
@@ -65,67 +159,153 @@ class Config {
 	}
 
 	private function setDefaults(): void {
-		if ($this->getAppValue('disable_workspace') === '') {
-			$this->setAppValue('disable_workspace', 'true');
-		}
-		if ($this->getAppValue('header_editable') === '') {
-			$this->setAppValue('header_editable', 'true');
-		}
-		if ($this->getAppValue('footer_editable') === '') {
-			$this->setAppValue('footer_editable', 'true');
-		}
-		if ($this->getAppValue('header_collapsed_height') === '') {
-			$this->setAppValue('header_collapsed_height', self::DEFAULT_COLLAPSED_HEIGHT);
-		}
-		if ($this->getAppValue('header_focused_height') === '') {
-			$this->setAppValue('header_focused_height', self::DEFAULT_FOCUSED_HEIGHT);
-		}
-		if ($this->getAppValue('footer_collapsed_height') === '') {
-			$this->setAppValue('footer_collapsed_height', self::DEFAULT_COLLAPSED_HEIGHT);
-		}
-		if ($this->getAppValue('footer_focused_height') === '') {
-			$this->setAppValue('footer_focused_height', self::DEFAULT_FOCUSED_HEIGHT);
-		}
-		if ($this->getAppValue('show_fade_overlay') === '') {
-			$this->setAppValue('show_fade_overlay', 'true');
-		}
-		if ($this->getAppValue('header_show_fade_overlay') === '') {
-			$this->setAppValue('header_show_fade_overlay', $this->getAppValue('show_fade_overlay') === 'false' ? 'false' : 'true');
-		}
-		if ($this->getAppValue('footer_show_fade_overlay') === '') {
-			$this->setAppValue('footer_show_fade_overlay', $this->getAppValue('show_fade_overlay') === 'false' ? 'false' : 'true');
-		}
-		if ($this->getAppValue('header_priority_mode') === '') {
-			$this->setAppValue('header_priority_mode', self::DEFAULT_HEADER_PRIORITY_MODE);
-		}
-		if ($this->getAppValue('show_both_order') === '') {
-			$this->setAppValue('show_both_order', self::DEFAULT_SHOW_BOTH_ORDER);
-		}
-		if ($this->getAppValue('header_basename_display_mode') === '') {
-			$this->setAppValue('header_basename_display_mode', self::DEFAULT_BASENAME_DISPLAY_MODE);
-		}
-		if ($this->getAppValue('footer_basename_display_mode') === '') {
-			$this->setAppValue('footer_basename_display_mode', self::DEFAULT_BASENAME_DISPLAY_MODE);
-		}
-		if ($this->getAppValue('global_footer_mode') === '') {
-			$this->setAppValue('global_footer_mode', self::DEFAULT_GLOBAL_FOOTER_MODE);
-		}
-		if ($this->getAppValue('global_footer_root_paths') === '') {
-			$legacyRootPath = $this->normalizeFolderPath($this->getAppValue('global_footer_root_path'));
-			$paths = $legacyRootPath === '' ? [] : [$legacyRootPath];
-			$this->setAppValue('global_footer_root_paths', json_encode($paths));
-		} else {
-			$paths = $this->decodeFolderPathEntries($this->getAppValue('global_footer_root_paths'));
-			$this->setAppValue('global_footer_root_paths', json_encode($paths));
-		}
-		if ($this->getAppValue('global_footer_content') === '') {
-			$this->setAppValue('global_footer_content', '');
+		$current = [
+			'disable_workspace' => $this->getAppValue('disable_workspace'),
+			'header_editable' => $this->getAppValue('header_editable'),
+			'footer_editable' => $this->getAppValue('footer_editable'),
+			'header_collapsed_height' => $this->getAppValue('header_collapsed_height'),
+			'header_focused_height' => $this->getAppValue('header_focused_height'),
+			'footer_collapsed_height' => $this->getAppValue('footer_collapsed_height'),
+			'footer_focused_height' => $this->getAppValue('footer_focused_height'),
+			'show_fade_overlay' => $this->getAppValue('show_fade_overlay'),
+			'header_show_fade_overlay' => $this->getAppValue('header_show_fade_overlay'),
+			'footer_show_fade_overlay' => $this->getAppValue('footer_show_fade_overlay'),
+			'header_priority_mode' => $this->getAppValue('header_priority_mode'),
+			'show_both_order' => $this->getAppValue('show_both_order'),
+			'header_basename_display_mode' => $this->getAppValue('header_basename_display_mode'),
+			'footer_basename_display_mode' => $this->getAppValue('footer_basename_display_mode'),
+			'global_footer_mode' => $this->getAppValue('global_footer_mode'),
+			'global_footer_apply_mode' => $this->getAppValue('global_footer_apply_mode'),
+			'global_footer_scope_mode' => $this->getAppValue('global_footer_scope_mode'),
+			'global_footer_scope_path' => $this->getAppValue('global_footer_scope_path'),
+			'global_footer_root_path' => $this->getAppValue('global_footer_root_path'),
+			'global_footer_root_paths' => $this->getAppValue('global_footer_root_paths'),
+			'global_footer_content' => $this->getAppValue('global_footer_content'),
+			'fileslist_header' => $this->getAppValue('fileslist_header'),
+			'fileslist_footer' => $this->getAppValue('fileslist_footer'),
+		];
+
+		$writes = [];
+
+		$this->applyDefaultIfMissing($writes, $current, 'disable_workspace', 'true');
+		$this->applyDefaultIfMissing($writes, $current, 'header_editable', 'true');
+		$this->applyDefaultIfMissing($writes, $current, 'footer_editable', 'true');
+		$this->applyDefaultIfMissing($writes, $current, 'header_collapsed_height', self::DEFAULT_COLLAPSED_HEIGHT);
+		$this->applyDefaultIfMissing($writes, $current, 'header_focused_height', self::DEFAULT_FOCUSED_HEIGHT);
+		$this->applyDefaultIfMissing($writes, $current, 'footer_collapsed_height', self::DEFAULT_COLLAPSED_HEIGHT);
+		$this->applyDefaultIfMissing($writes, $current, 'footer_focused_height', self::DEFAULT_FOCUSED_HEIGHT);
+		$this->applyDefaultIfMissing($writes, $current, 'show_fade_overlay', 'true');
+		$this->applyDefaultIfMissing($writes, $current, 'header_show_fade_overlay', $current['show_fade_overlay'] === 'false' ? 'false' : 'true');
+		$this->applyDefaultIfMissing($writes, $current, 'footer_show_fade_overlay', $current['show_fade_overlay'] === 'false' ? 'false' : 'true');
+		$this->applyDefaultIfMissing($writes, $current, 'header_priority_mode', self::DEFAULT_HEADER_PRIORITY_MODE);
+		$this->applyDefaultIfMissing($writes, $current, 'show_both_order', self::DEFAULT_SHOW_BOTH_ORDER);
+		$this->applyDefaultIfMissing($writes, $current, 'header_basename_display_mode', self::DEFAULT_BASENAME_DISPLAY_MODE);
+		$this->applyDefaultIfMissing($writes, $current, 'footer_basename_display_mode', self::DEFAULT_BASENAME_DISPLAY_MODE);
+		$this->applyDefaultIfMissing($writes, $current, 'global_footer_apply_mode', self::DEFAULT_GLOBAL_FOOTER_APPLY_MODE);
+		$this->applyDefaultIfMissing($writes, $current, 'global_footer_scope_mode', self::DEFAULT_GLOBAL_FOOTER_SCOPE_MODE);
+		$this->applyDefaultIfMissing($writes, $current, 'global_footer_scope_path', '');
+		$this->applyDefaultIfMissing($writes, $current, 'global_footer_content', '');
+
+		if ($current['global_footer_mode'] !== '') {
+			$legacy = strtolower(trim($current['global_footer_mode']));
+			if ($legacy === 'disabled') {
+				if ($current['global_footer_apply_mode'] !== 'disabled') {
+					$writes['global_footer_apply_mode'] = 'disabled';
+					$current['global_footer_apply_mode'] = 'disabled';
+				}
+				if ($current['global_footer_scope_mode'] !== 'global') {
+					$writes['global_footer_scope_mode'] = 'global';
+					$current['global_footer_scope_mode'] = 'global';
+				}
+			}
+			if ($legacy === 'override_all') {
+				if ($current['global_footer_apply_mode'] !== 'override_all') {
+					$writes['global_footer_apply_mode'] = 'override_all';
+					$current['global_footer_apply_mode'] = 'override_all';
+				}
+				if ($current['global_footer_scope_mode'] !== 'global') {
+					$writes['global_footer_scope_mode'] = 'global';
+					$current['global_footer_scope_mode'] = 'global';
+				}
+			}
+			if ($legacy === 'if_missing') {
+				if ($current['global_footer_apply_mode'] !== 'if_missing') {
+					$writes['global_footer_apply_mode'] = 'if_missing';
+					$current['global_footer_apply_mode'] = 'if_missing';
+				}
+				if ($current['global_footer_scope_mode'] !== 'global') {
+					$writes['global_footer_scope_mode'] = 'global';
+					$current['global_footer_scope_mode'] = 'global';
+				}
+			}
+			if ($legacy === 'subtree') {
+				if ($current['global_footer_apply_mode'] !== 'override_all') {
+					$writes['global_footer_apply_mode'] = 'override_all';
+					$current['global_footer_apply_mode'] = 'override_all';
+				}
+				if ($current['global_footer_scope_mode'] !== 'subtree') {
+					$writes['global_footer_scope_mode'] = 'subtree';
+					$current['global_footer_scope_mode'] = 'subtree';
+				}
+			}
 		}
 
-		$headerEntries = $this->decodeBasenameEntries($this->getAppValue('fileslist_header'));
-		$footerEntries = $this->decodeBasenameEntries($this->getAppValue('fileslist_footer'));
-		$this->setAppValue('fileslist_header', json_encode($headerEntries));
-		$this->setAppValue('fileslist_footer', json_encode($footerEntries));
+		if ($current['global_footer_root_paths'] === '') {
+			$legacyRootPath = $this->normalizeFolderPathForConfig($current['global_footer_root_path']);
+			$paths = $legacyRootPath === '' ? [] : [$legacyRootPath];
+			$encodedPaths = json_encode($paths);
+			if ($encodedPaths !== $current['global_footer_root_paths']) {
+				$writes['global_footer_root_paths'] = $encodedPaths;
+				$current['global_footer_root_paths'] = $encodedPaths;
+			}
+		} else {
+			$paths = $this->decodeFolderPathEntries($current['global_footer_root_paths']);
+			$encodedPaths = json_encode($paths);
+			if ($encodedPaths !== $current['global_footer_root_paths']) {
+				$writes['global_footer_root_paths'] = $encodedPaths;
+				$current['global_footer_root_paths'] = $encodedPaths;
+			}
+		}
+
+		$headerEntries = $this->decodeBasenameEntries($current['fileslist_header']);
+		$footerEntries = $this->decodeBasenameEntries($current['fileslist_footer']);
+		$encodedHeaderEntries = json_encode($headerEntries);
+		$encodedFooterEntries = json_encode($footerEntries);
+		if ($encodedHeaderEntries !== $current['fileslist_header']) {
+			$writes['fileslist_header'] = $encodedHeaderEntries;
+		}
+		if ($encodedFooterEntries !== $current['fileslist_footer']) {
+			$writes['fileslist_footer'] = $encodedFooterEntries;
+		}
+
+		foreach ($writes as $key => $value) {
+			$this->setAppValue($key, $value);
+		}
+	}
+
+	/**
+	 * @param array<string, string> $writes
+	 * @param array<string, string> $current
+	 */
+	private function applyDefaultIfMissing(array &$writes, array &$current, string $key, string $default): void {
+		if ($current[$key] !== '') {
+			return;
+		}
+		$writes[$key] = $default;
+		$current[$key] = $default;
+	}
+
+	private function deriveLegacyGlobalFooterMode(string $applyMode, string $scopeMode): string {
+		if ($applyMode === 'disabled') {
+			return 'disabled';
+		}
+		if ($scopeMode === 'subtree') {
+			return 'subtree';
+		}
+		if ($applyMode === 'if_missing') {
+			return 'if_missing';
+		}
+		return 'override_all';
 	}
 
 	/**
@@ -143,7 +323,7 @@ class Config {
 			if (!is_string($entry)) {
 				continue;
 			}
-			$path = $this->normalizeFolderPath($entry);
+			$path = $this->normalizeFolderPathForConfig($entry);
 			if ($path === '') {
 				continue;
 			}
@@ -168,7 +348,7 @@ class Config {
 		$normalized = [];
 		foreach ($decoded as $entry) {
 			if (is_string($entry)) {
-				$name = $this->normalizeBasename($entry);
+				$name = $this->normalizeBasenameForConfig($entry);
 				if ($name === '') {
 					continue;
 				}
@@ -184,7 +364,7 @@ class Config {
 				continue;
 			}
 
-			$name = $this->normalizeBasename((string)($entry['name'] ?? ''));
+			$name = $this->normalizeBasenameForConfig((string)($entry['name'] ?? ''));
 			if ($name === '') {
 				continue;
 			}
@@ -198,24 +378,4 @@ class Config {
 		return $normalized;
 	}
 
-	private function normalizeBasename(string $value): string {
-		$basename = trim($value);
-		$basename = preg_replace('/\.(md|markdown)$/i', '', $basename) ?? $basename;
-		$basename = preg_replace('/^\.+/', '', $basename) ?? $basename;
-		$basename = preg_replace('/[^a-zA-Z0-9._-]/', '', $basename) ?? '';
-		return $basename;
-	}
-
-	private function normalizeFolderPath(string $value): string {
-		$value = trim($value);
-		if ($value === '') {
-			return '';
-		}
-		if ($value[0] !== '/') {
-			$value = '/' . $value;
-		}
-		$value = preg_replace('#/+#', '/', $value) ?? $value;
-		$value = rtrim($value, '/');
-		return $value === '' ? '/' : $value;
-	}
 }

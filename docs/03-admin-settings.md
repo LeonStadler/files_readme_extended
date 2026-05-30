@@ -33,13 +33,18 @@ Gleiche Einstellungen wie Header-Zone, separat konfigurierbar.
 
 ## Global Footer
 
-- **Global footer mode**
+- **When to apply global footer**
   - `disabled`
   - `override_all`
-  - `subtree`
   - `if_missing`
+- **Where to apply global footer**
+  - `global` (ueberall)
+  - `subtree` (mehrere Root-Pfade)
+  - `folder` (genau ein Ordnerpfad)
 - **Subtree root folders**
-  - Mehrere Root-Pfade moeglich
+  - Mehrere Root-Pfade moeglich (nur bei Scope `subtree`)
+- **Folder path**
+  - Genau ein Zielordner (nur bei Scope `folder`)
 - **Global footer markdown**
   - Direkter Markdown-Text in den Settings
 - **Show preview**
@@ -48,7 +53,5 @@ Gleiche Einstellungen wie Header-Zone, separat konfigurierbar.
 ## Validierung und Benutzerfeedback
 
 - Duplicate Basenames werden geblockt
-- IgnoreCase-Konflikte werden geblockt
-- Fehler werden als:
-  - Toast-Notification
-  - und persistente Meldung unter Header-/Footer-Liste angezeigt
+- IgnoreCase-Konflikte werden serverseitig aufgeloest, indem case-Varianten zusammengefuehrt werden
+- Feedback erfolgt per Toast-Notification

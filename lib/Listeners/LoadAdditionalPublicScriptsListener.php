@@ -21,7 +21,7 @@ class LoadAdditionalPublicScriptsListener implements IEventListener {
 
 	public function handle(Event $event): void {
 		Util::addScript('files_readme_extended', 'files_readme_extended-public');
-		$config = $this->config->getAllAppValue();
+		$config = $this->config->buildRuntimeConfigForView(true);
 		$config['render_context'] = [
 			'nc' => [
 				'name' => '',

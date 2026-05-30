@@ -1,4 +1,5 @@
 import { normalizePath } from './constants.js'
+import { sanitizeTemplateValue } from './markdownSecurity.js'
 
 export const TEMPLATE_VARIABLE_DEFINITIONS = [
 	{ key: 'folder.name', meaning: 'Current folder name' },
@@ -6,6 +7,8 @@ export const TEMPLATE_VARIABLE_DEFINITIONS = [
 	{ key: 'date.iso', meaning: 'Current date/time (ISO)' },
 	{ key: 'date.local', meaning: 'Current local date/time' },
 	{ key: 'date.de', meaning: 'Current date (de-AT)' },
+	{ key: 'date.year', meaning: 'Current year (4 digits)' },
+	{ key: 'date.format:YYYY-MM-DD', meaning: 'Date with custom format tokens (YYYY, YY, MM, M, DD, D, HH, mm, ss)' },
 	{ key: 'user.current.username', meaning: 'Current user username' },
 	{ key: 'user.current.displayName', meaning: 'Current user display name' },
 	{ key: 'user.creator.username', meaning: 'Owner username of rendered markdown file' },
@@ -73,6 +76,7 @@ function resolveTemplateValueMap({
 		month: '2-digit',
 		day: '2-digit',
 	}).format(now)
+	flat['date.year'] = String(now.getFullYear())
 
 	flat['user.current.username'] = currentUser?.uid || flat['user.current.username'] || ''
 	flat['user.current.displayName'] = currentUser?.displayName || flat['user.current.displayName'] || ''
@@ -96,14 +100,50 @@ function resolveTemplateValueMap({
 	return flat
 }
 
+function formatDateWithPattern(now, pattern) {
+	if (!pattern) {
+		return ''
+	}
+	const values = {
+		YYYY: String(now.getFullYear()),
+		YY: String(now.getFullYear()).slice(-2),
+		MM: String(now.getMonth() + 1).padStart(2, '0'),
+		M: String(now.getMonth() + 1),
+		DD: String(now.getDate()).padStart(2, '0'),
+		D: String(now.getDate()),
+		HH: String(now.getHours()).padStart(2, '0'),
+		mm: String(now.getMinutes()).padStart(2, '0'),
+		ss: String(now.getSeconds()).padStart(2, '0'),
+	}
+
+	return String(pattern).replace(/YYYY|YY|MM|M|DD|D|HH|mm|ss/g, (token) => values[token] ?? token)
+}
+
+function resolveDynamicTemplateValue(rawKey, values, now) {
+	const key = String(rawKey || '').trim()
+	if (!key) {
+		return undefined
+	}
+	if (Object.prototype.hasOwnProperty.call(values, key)) {
+		return values[key]
+	}
+	if (key.startsWith('date.format:')) {
+		const pattern = key.slice('date.format:'.length).trim()
+		return formatDateWithPattern(now, pattern)
+	}
+	return undefined
+}
+
 export function applyTemplateVariables(content, options = {}) {
 	if (!content) {
 		return ''
 	}
 	const values = resolveTemplateValueMap(options)
-	return String(content).replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (full, key) => {
-		if (Object.prototype.hasOwnProperty.call(values, key)) {
-			return values[key]
+	const now = options?.now instanceof Date ? options.now : new Date()
+	return String(content).replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (full, rawKey) => {
+		const resolved = resolveDynamicTemplateValue(rawKey, values, now)
+		if (resolved !== undefined) {
+			return sanitizeTemplateValue(resolved)
 		}
 		return full
 	})
@@ -111,8 +151,9 @@ export function applyTemplateVariables(content, options = {}) {
 
 export function getTemplateVariableExamples(options = {}) {
 	const values = resolveTemplateValueMap(options)
+	const now = options?.now instanceof Date ? options.now : new Date()
 	return TEMPLATE_VARIABLE_DEFINITIONS.map((definition) => ({
 		...definition,
-		example: values[definition.key] || '',
+		example: resolveDynamicTemplateValue(definition.key, values, now) || '',
 	}))
 }

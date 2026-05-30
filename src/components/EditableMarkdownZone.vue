@@ -44,10 +44,10 @@
 </template>
 
 <script>
-import { subscribe, unsubscribe } from '@nextcloud/event-bus';
-import logger from '../logger.js';
-import { loadTextEditorComponent } from '../utils/textEditor.js';
-import MarkdownEngine from './MarkdownEngine.vue';
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
+import logger from '../logger.js'
+import { loadTextEditorComponent } from '../utils/textEditor.js'
+import MarkdownEngine from './MarkdownEngine.vue'
 
 export default {
 	name: 'EditableMarkdownZone',

@@ -42,10 +42,10 @@ Wenn `ignoreCase=true`:
 ## Footer-Aufloesung
 
 1. Lokale Footer-Datei(en) gemaess Basenames suchen
-2. Global-Footer-Regel anwenden:
-   - `override_all`: immer global
-   - `subtree`: global nur in konfiguriertem Pfadbaum
-   - `if_missing`: global nur ohne lokalen Footer
+2. Scope pruefen (`global` / `subtree` / `folder`)
+3. Apply-Regel anwenden:
+   - `override_all`: global, sobald Scope passt
+   - `if_missing`: global nur wenn Scope passt und kein lokaler Footer gefunden wurde
    - `disabled`: kein globaler Footer
 
 ## Save-/Refresh-Verhalten

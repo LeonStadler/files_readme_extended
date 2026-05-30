@@ -30,7 +30,7 @@ class LoadAdditionalScriptsListener implements IEventListener {
 
 	public function handle(Event $event): void {
 		Util::addScript('files_readme_extended', 'files_readme_extended-main');
-		$config = $this->config->getAllAppValue();
+		$config = $this->config->buildRuntimeConfigForView(false);
 		$config['render_context'] = $this->renderContextService->buildRenderContext();
 		$this->initialState->provideInitialState('config', $config);
 		$this->provideTextEditorInitialState();

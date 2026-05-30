@@ -1,6 +1,6 @@
 {
   "name": "files_readme_extended",
-  "version": "0.4.0",
+  "version": "0.5.2",
   "description": "Native Nextcloud header and footer markdown zones",
   "license": "AGPL-3.0-or-later",
   "scripts": {
@@ -10,7 +10,8 @@
     "lint": "eslint --ext .js,.vue src babel.config.js webpack.js",
     "lint:fix": "eslint --ext .js,.vue src babel.config.js webpack.js --fix",
     "stylelint": "stylelint css/*.css src/**/*.scss src/**/*.vue",
-    "stylelint:fix": "stylelint css/*.css src/**/*.scss src/**/*.vue --fix"
+    "stylelint:fix": "stylelint css/*.css src/**/*.scss src/**/*.vue --fix",
+    "test:unit": "vitest run"
   },
   "engines": {
     "node": "^20.5.1",
@@ -46,8 +47,9 @@
     "@nextcloud/eslint-plugin": "^2.2.1",
     "@nextcloud/stylelint-config": "^3.0.1",
     "@nextcloud/webpack-vue-config": "^6.1.0",
+    "vitest": "^4.1.7",
     "webpack": "^5.98.0",
-    "webpack-cli": "^6.0.1"
+    "webpack-cli": "^5.1.4"
   },
   "browserslist": [
     "extends @nextcloud/browserslist-config"

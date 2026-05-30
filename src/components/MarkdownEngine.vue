@@ -13,6 +13,7 @@ import markdownitimsize from 'markdown-it-imsize'
 import markdownitreplacelink from 'markdown-it-replace-link'
 import markdownittasklist from 'markdown-it-task-lists'
 import markdownittocdoneright from 'markdown-it-toc-done-right'
+import { hardenMarkdownLinks, sanitizeMarkdownHref } from '../utils/markdownSecurity.js'
 
 export default {
 	name: 'MarkdownEngine',
@@ -57,8 +58,9 @@ export default {
 		this.converter = markdownit({
 			html: false,
 			breaks: true,
-			linkify: true,
+			linkify: false,
 			typographer: true,
+			validateLink: (href) => !!sanitizeMarkdownHref(href, { allowRelative: true }),
 		})
 			.enable('strikethrough')
 			.enable('table')
@@ -76,20 +78,7 @@ export default {
 				replaceLink: (link) => this.resolveLink(link),
 			})
 
-		const defaultRender = this.converter.renderer.rules.link_open
-			|| function fallbackRender(tokens, idx, options, env, self) {
-				return self.renderToken(tokens, idx, options)
-			}
-
-		this.converter.renderer.rules.link_open = (tokens, idx, options, env, self) => {
-			const targetIndex = tokens[idx].attrIndex('target')
-			if (targetIndex < 0) {
-				tokens[idx].attrPush(['target', '_blank'])
-			} else {
-				tokens[idx].attrs[targetIndex][1] = '_blank'
-			}
-			return defaultRender(tokens, idx, options, env, self)
-		}
+		hardenMarkdownLinks(this.converter, { openExternalInNewTab: true })
 
 		this.loadThemeCss()
 	},
@@ -100,29 +89,35 @@ export default {
 
 	methods: {
 		resolveLink(link) {
+			const safeLink = sanitizeMarkdownHref(link, { allowRelative: true })
+			if (!safeLink) {
+				return '#'
+			}
+
 			if (
-				link.startsWith('mailto:')
-				|| link.startsWith('http://')
-				|| link.startsWith('https://')
-				|| link.startsWith(generateUrl('core/preview'))
+				safeLink.startsWith('mailto:')
+				|| safeLink.startsWith('http://')
+				|| safeLink.startsWith('https://')
+				|| safeLink.startsWith(generateUrl('core/preview'))
+				|| safeLink.startsWith('#')
 			) {
-				return link
+				return safeLink
 			}
 
 			if (this.mode === 'public') {
 				const token = document.getElementById('sharingToken')?.value
 				if (!token) {
-					return link
+					return '#'
 				}
 				return generateUrl('/s/{token}/download?path={path}&files={file}', {
 					token,
 					path: this.path,
-					file: link,
+					file: safeLink,
 				})
 			}
 
-			const basePath = link.startsWith('/') ? '' : this.path
-			return OC.linkToRemoteBase(`files${basePath}/${link}`)
+			const basePath = safeLink.startsWith('/') ? '' : this.path
+			return OC.linkToRemoteBase(`files${basePath}/${safeLink}`)
 		},
 
 		loadThemeCss() {
@@ -160,7 +155,8 @@ export default {
 				)
 			}
 
-			if (this.content.match(/(gantt|sequenceDiagram|graph (?:TB|BT|RL|LR|TD))/) !== null) {
+			const hasMermaidSyntax = this.content.match(/(gantt|sequenceDiagram|graph (?:TB|BT|RL|LR|TD))/) !== null
+			if (hasMermaidSyntax && this.mode === 'private') {
 				loaders.push(
 					import('@wekanteam/markdown-it-mermaid').then((module) => {
 						converter.use(module.default)

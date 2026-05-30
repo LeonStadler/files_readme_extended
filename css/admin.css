@@ -80,20 +80,6 @@
   flex-wrap: wrap;
 }
 
-.files-readme-extended-settings__message {
-  margin-top: 6px;
-  min-height: 18px;
-  color: var(--color-text-maxcontrast);
-}
-
-.files-readme-extended-settings__message--error {
-  color: var(--color-error);
-}
-
-.files-readme-extended-settings__message--success {
-  color: var(--color-success);
-}
-
 .files-readme-extended-settings__textarea {
   width: 100%;
   max-width: 100%;

@@ -1,3 +1,5 @@
+import { normalizeFolderPath } from './normalization.js'
+
 export const APP_ID = 'files_readme_extended'
 
 export const ZONES = ['header', 'footer']
@@ -22,15 +24,5 @@ export function getCurrentPathFromUrl() {
  * @param path
  */
 export function normalizePath(path) {
-	if (!path) {
-		return '/'
-	}
-
-	let normalized = String(path)
-	if (!normalized.startsWith('/')) {
-		normalized = `/${normalized}`
-	}
-
-	normalized = normalized.replace(/\/+$/, '')
-	return normalized || '/'
+	return normalizeFolderPath(path, { allowEmpty: false })
 }

@@ -133,7 +133,6 @@ style('files_readme_extended', 'admin');
 			<input type="text" id="frx-fileslist-name-header" placeholder="<?php p($l->t('Header basename')); ?>" />
 			<button type="button" id="frx-fileslist-submit-header" class="button primary"><?php p($l->t('Add')); ?></button>
 		</div>
-		<p id="frx-fileslist-message-header" class="files-readme-extended-settings__message" aria-live="polite"></p>
 	</fieldset>
 
 	<fieldset>
@@ -224,7 +223,6 @@ style('files_readme_extended', 'admin');
 			<input type="text" id="frx-fileslist-name-footer" placeholder="<?php p($l->t('Footer basename')); ?>" />
 			<button type="button" id="frx-fileslist-submit-footer" class="button primary"><?php p($l->t('Add')); ?></button>
 		</div>
-		<p id="frx-fileslist-message-footer" class="files-readme-extended-settings__message" aria-live="polite"></p>
 	</fieldset>
 
 	<fieldset>
@@ -233,12 +231,19 @@ style('files_readme_extended', 'admin');
 			<?php p($l->t('Define one global markdown footer directly in settings.')); ?>
 		</p>
 		<p class="files-readme-extended-settings__row">
-			<label for="frx-global-footer-mode"><?php p($l->t('Global footer mode')); ?></label>
-			<select id="frx-global-footer-mode" class="files-readme-extended-settings__input">
-				<option value="disabled"<?php if ($_['global_footer_mode'] === 'disabled'): ?> selected<?php endif; ?>><?php p($l->t('Disabled')); ?></option>
-				<option value="override_all"<?php if ($_['global_footer_mode'] === 'override_all'): ?> selected<?php endif; ?>><?php p($l->t('Override all footers')); ?></option>
-				<option value="subtree"<?php if ($_['global_footer_mode'] === 'subtree'): ?> selected<?php endif; ?>><?php p($l->t('Only for folder subtree')); ?></option>
-				<option value="if_missing"<?php if ($_['global_footer_mode'] === 'if_missing'): ?> selected<?php endif; ?>><?php p($l->t('Only if no footer exists')); ?></option>
+			<label for="frx-global-footer-apply-mode"><?php p($l->t('When to apply global footer')); ?></label>
+			<select id="frx-global-footer-apply-mode" class="files-readme-extended-settings__input">
+				<option value="disabled"<?php if (($_['global_footer_apply_mode'] ?? 'disabled') === 'disabled'): ?> selected<?php endif; ?>><?php p($l->t('Disabled')); ?></option>
+				<option value="override_all"<?php if (($_['global_footer_apply_mode'] ?? 'disabled') === 'override_all'): ?> selected<?php endif; ?>><?php p($l->t('Always (override local footer)')); ?></option>
+				<option value="if_missing"<?php if (($_['global_footer_apply_mode'] ?? 'disabled') === 'if_missing'): ?> selected<?php endif; ?>><?php p($l->t('Only if no local footer exists')); ?></option>
+			</select>
+		</p>
+		<p class="files-readme-extended-settings__row">
+			<label for="frx-global-footer-scope-mode"><?php p($l->t('Where to apply global footer')); ?></label>
+			<select id="frx-global-footer-scope-mode" class="files-readme-extended-settings__input">
+				<option value="global"<?php if (($_['global_footer_scope_mode'] ?? 'global') === 'global'): ?> selected<?php endif; ?>><?php p($l->t('Everywhere')); ?></option>
+				<option value="subtree"<?php if (($_['global_footer_scope_mode'] ?? 'global') === 'subtree'): ?> selected<?php endif; ?>><?php p($l->t('In selected subtree(s)')); ?></option>
+				<option value="folder"<?php if (($_['global_footer_scope_mode'] ?? 'global') === 'folder'): ?> selected<?php endif; ?>><?php p($l->t('In one specific folder')); ?></option>
 			</select>
 		</p>
 		<div id="frx-global-footer-subtree-settings">
@@ -263,6 +268,16 @@ style('files_readme_extended', 'admin');
 					placeholder="<?php p($l->t('/Documents/Projects')); ?>" />
 				<button type="button" id="frx-global-footer-root-path-add" class="button"><?php p($l->t('Add folder')); ?></button>
 				<button type="button" id="frx-global-footer-root-path-pick" class="button"><?php p($l->t('Choose folder')); ?></button>
+			</div>
+		</div>
+		<div id="frx-global-footer-folder-settings" class="files-readme-extended-settings__hidden">
+			<label for="frx-global-footer-scope-path"><?php p($l->t('Folder path')); ?></label>
+			<div class="files-readme-extended-settings__add">
+				<input type="text" id="frx-global-footer-scope-path"
+					class="files-readme-extended-settings__input"
+					value="<?php p($_['global_footer_scope_path'] ?? ''); ?>"
+					placeholder="<?php p($l->t('/Documents/ProjectA')); ?>" />
+				<button type="button" id="frx-global-footer-scope-path-pick" class="button"><?php p($l->t('Choose folder')); ?></button>
 			</div>
 		</div>
 		<div id="frx-global-footer-content-wrap">
@@ -314,6 +329,16 @@ style('files_readme_extended', 'admin');
 					<tr data-variable="date.de">
 						<td><code>{{date.de}}</code></td>
 						<td><?php p($l->t('Current date in de-AT format')); ?></td>
+						<td class="frx-variable-example"></td>
+					</tr>
+					<tr data-variable="date.year">
+						<td><code>{{date.year}}</code></td>
+						<td><?php p($l->t('Current year (4 digits)')); ?></td>
+						<td class="frx-variable-example"></td>
+					</tr>
+					<tr data-variable="date.format:YYYY-MM-DD">
+						<td><code>{{date.format:YYYY-MM-DD}}</code></td>
+						<td><?php p($l->t('Custom date format with tokens YYYY, YY, MM, M, DD, D, HH, mm, ss')); ?></td>
 						<td class="frx-variable-example"></td>
 					</tr>
 					<tr data-variable="user.current.username">

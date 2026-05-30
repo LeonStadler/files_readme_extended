@@ -338,6 +338,15 @@ export class DomMountController {
 		}
 	}
 
+	setZoneVisibility(zone, visible) {
+		const vm = this.instances[zone]
+		if (!vm?.$el) {
+			return
+		}
+		vm.$el.style.display = visible ? '' : 'none'
+		vm.$el.setAttribute('aria-hidden', visible ? 'false' : 'true')
+	}
+
 	syncNativeWorkspace(list = this.getFilesListElement()) {
 		const headerVm = this.instances.header
 		const visible = !!headerVm?.fileName
@@ -443,11 +452,12 @@ export class DomMountController {
 					&& !hideNative
 					&& hasNativeHeaderWorkspace(list)
 				) {
-					this.destroyZone(zone)
+					this.setZoneVisibility(zone, false)
 					this.syncNativeWorkspace(list)
 					return
 				}
 
+				this.setZoneVisibility(zone, true)
 				this.syncNativeWorkspace(this.getFilesListElement())
 			}
 		} catch (error) {

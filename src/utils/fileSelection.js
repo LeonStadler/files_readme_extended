@@ -1,14 +1,4 @@
-/**
- *
- * @param name
- */
-function normalizeBasename(name) {
-	if (!name || typeof name !== 'string') {
-		return ''
-	}
-
-	return name.trim().replace(/^\.+/, '').replace(/\.(md|markdown)$/i, '')
-}
+import { normalizeBasename } from './normalization.js'
 
 /**
  *

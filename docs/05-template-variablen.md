@@ -14,6 +14,8 @@ Markdown-Inhalte werden vor dem Rendern durch einen Variablenresolver verarbeite
 - `{{date.iso}}`
 - `{{date.local}}`
 - `{{date.de}}`
+- `{{date.year}}`
+- `{{date.format:YYYY-MM-DD}}` (unterstuetzte Tokens: `YYYY`, `YY`, `MM`, `M`, `DD`, `D`, `HH`, `mm`, `ss`)
 - `{{user.current.username}}`
 - `{{user.current.displayName}}`
 - `{{user.creator.username}}`

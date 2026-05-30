@@ -90,8 +90,14 @@ export default {
 			}
 			return this.config?.show_fade_overlay !== 'false'
 		},
-		globalFooterMode() {
-			return this.config?.global_footer_mode || 'disabled'
+		globalFooterApplyMode() {
+			return this.config?.global_footer_apply_mode || this.config?.global_footer_mode || 'disabled'
+		},
+		globalFooterScopeMode() {
+			return this.config?.global_footer_scope_mode || 'global'
+		},
+		globalFooterScopePath() {
+			return normalizePath(this.config?.global_footer_scope_path || '')
 		},
 		globalFooterContent() {
 			return this.config?.global_footer_content || ''
@@ -291,35 +297,31 @@ export default {
 				return null
 			}
 
-			const mode = this.globalFooterMode
-			if (mode === 'disabled') {
+			const applyMode = this.globalFooterApplyMode
+			if (applyMode === 'disabled') {
 				return null
 			}
 
-			if (mode === 'override_all') {
-				return {
-					fileName: '__global_footer__',
-					content: this.globalFooterContent,
-				}
-			}
-
-			if (mode === 'subtree') {
-				const currentPath = normalizePath(this.path)
-				const inSubtree = this.globalFooterRootPaths.some((rootPath) => (
+			const currentPath = normalizePath(this.path)
+			const scopeMode = this.globalFooterScopeMode
+			let scopeMatches = true
+			if (scopeMode === 'subtree') {
+				scopeMatches = this.globalFooterRootPaths.some((rootPath) => (
 					rootPath === '/'
 					|| currentPath === rootPath
 					|| currentPath.startsWith(rootPath + '/')
 				))
-				if (inSubtree) {
-					return {
-						fileName: '__global_footer__',
-						content: this.globalFooterContent,
-					}
-				}
+			}
+			if (scopeMode === 'folder') {
+				scopeMatches = !!this.globalFooterScopePath && currentPath === this.globalFooterScopePath
+			}
+			if (!scopeMatches) {
 				return null
 			}
-
-			if (mode === 'if_missing' && !localSelection) {
+			if (applyMode === 'if_missing' && localSelection) {
+				return null
+			}
+			if (applyMode === 'override_all' || applyMode === 'if_missing') {
 				return {
 					fileName: '__global_footer__',
 					content: this.globalFooterContent,

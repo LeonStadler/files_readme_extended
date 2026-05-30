@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.5.2 - 2026-05-30
+
+### Features
+
+- 2026-05-30: Added template variables `{{date.year}}` and `{{date.format:...}}` so markdown can render the current year and custom date formats with token-based patterns (`src/utils/templateVariables.js`, `templates/Filelist.php`, `docs/05-template-variablen.md`).
+
+### Fixes
+
+- 2026-05-30: Disabled markdown auto-linkification in both files rendering and admin preview so plain text like `readme.md` is no longer turned into links; only explicit markdown links remain clickable (`src/components/MarkdownEngine.vue`, `src/config.js`).
+- 2026-05-30: Clarified and finalized split global-footer controls in admin settings (`when` vs `where`) with dedicated selectors and folder-scope support, replacing the old single-mode UX (`templates/Filelist.php`, `src/config.js`, `src/view/ZoneView.vue`, `lib/Controller/ConfigController.php`, `lib/Services/Config.php`).
+- 2026-05-30: Strengthened ignore-case behavior by preserving case-insensitive merge semantics in add/toggle flows and keeping list updates deterministic from backend item responses (`lib/Controller/ConfigController.php`, `src/config.js`).
+
+### Docs
+
+- 2026-05-30: Updated admin, API, rendering, and template-variable docs to reflect split global-footer settings and new date formatting capabilities (`docs/03-admin-settings.md`, `docs/04-rendering-und-prioritaeten.md`, `docs/05-template-variablen.md`, `docs/06-api-und-konfiguration.md`).
+
+## 0.5.1 - 2026-05-30
+
+### Features
+
+- 2026-05-30: Added native-first header UX hardening that keeps the custom Vue zone mounted but hidden when native workspace has priority, avoiding destroy/remount flicker and preserving internal state (`src/mount/domMount.js`).
+- 2026-05-30: Added runtime config minimization for files/private and public-share initial state via dedicated backend view payload builder, including explicit public-share reduction and gated global footer content delivery (`lib/Services/Config.php`, `lib/Listeners/LoadAdditionalScriptsListener.php`, `lib/Listeners/LoadAdditionalPublicScriptsListener.php`).
+
+### Fixes
+
+- 2026-05-30: Hardened template-variable rendering against markdown/XSS injection by escaping markdown meta characters and stripping control characters before interpolation (`src/utils/templateVariables.js`, `src/utils/markdownSecurity.js`).
+- 2026-05-30: Hardened markdown link handling with protocol allowlist (`http`, `https`, `mailto`), blocked dangerous schemes, and enforced safe `rel` attributes in both files rendering and admin preview (`src/components/MarkdownEngine.vue`, `src/config.js`, `src/utils/markdownSecurity.js`).
+- 2026-05-30: Restricted Mermaid rendering policy to private mode so untrusted public-share markdown cannot trigger Mermaid plugin execution (`src/components/MarkdownEngine.vue`).
+- 2026-05-30: Unified JS-side basename/folder normalization with backend-aligned basename sanitizer and strict `..` traversal rejection across runtime and admin settings (`src/utils/normalization.js`, `src/utils/constants.js`, `src/utils/fileSelection.js`, `src/config.js`).
+- 2026-05-30: Fixed unsecured config read endpoint by removing public/no-admin access on `GET /config` and returning a consistent `DataResponse` payload (`lib/Controller/ConfigController.php`).
+- 2026-05-30: Fixed server-side basename conflict enforcement by returning deterministic `409` conflict responses (with `conflicts`) for duplicate and ignore-case collisions in add/toggle operations (`lib/Controller/ConfigController.php`).
+- 2026-05-30: Fixed backend normalization drift by centralizing basename/path normalization in the config service and rejecting invalid `..` traversal path segments for folder-root config writes (`lib/Services/Config.php`, `lib/Controller/ConfigController.php`).
+- 2026-05-30: Fixed hot-path config write amplification by persisting defaults/migrations only when values actually change, avoiding unconditional per-request rewrites of normalized JSON keys (`lib/Services/Config.php`).
+- 2026-05-30: Fixed ignore-case UX by auto-merging existing case variants on toggle/add flows instead of hard-blocking, so entries like `TEST`, `test`, `TeSt` collapse into one canonical basename (`lib/Controller/ConfigController.php`, `src/config.js`).
+- 2026-05-30: Removed per-zone inline warning banners for basename actions and kept toast-only feedback as requested (`templates/Filelist.php`, `src/config.js`, `css/admin.css`).
+- 2026-05-30: Split global footer behavior into independent apply/scope settings (`when` vs `where`), including support for exact-folder scope (`templates/Filelist.php`, `src/config.js`, `src/view/ZoneView.vue`, `lib/Controller/ConfigController.php`, `lib/Services/Config.php`).
+
+### Docs
+
+- 2026-05-30: Updated README with the new hardening behavior and rendering policy notes (`README.md`).
+- 2026-05-30: Updated API/config docs with tightened `GET /config` access semantics and clarified server-side normalization/conflict behavior (`docs/06-api-und-konfiguration.md`).
+- 2026-05-30: Documented toast-only basename feedback, ignore-case merge semantics, and split global-footer apply/scope controls (`README.md`, `docs/03-admin-settings.md`, `docs/04-rendering-und-prioritaeten.md`, `docs/06-api-und-konfiguration.md`).
+
 ## 0.4.0 - 2026-05-29
 
 ### Features
