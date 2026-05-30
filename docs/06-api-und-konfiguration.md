@@ -1,0 +1,63 @@
+# API und Konfiguration
+
+## REST-Endpunkte
+
+Basis: `/apps/files_readme_extended`
+
+- `GET /config`
+  - komplette aktuelle Konfiguration (nur Admin-Session, nicht oeffentlich)
+- `POST /config`
+  - generischer Config-Write (`key`, `value`)
+- `PUT /config/filenames/{zone}/{file}`
+  - Basename hinzufuegen
+- `DELETE /config/filenames/{zone}/{file}`
+  - Basename entfernen
+- `PATCH /config/filenames/{zone}/{file}/move/{direction}`
+  - Basename verschieben (`up`/`down`)
+- `PATCH /config/filenames/{zone}/{file}/hidden/{allowHidden}`
+  - `allowHidden` toggeln
+- `PATCH /config/filenames/{zone}/{file}/ignorecase/{ignoreCase}`
+  - `ignoreCase` toggeln
+
+## Wichtige API-Fehlercodes
+
+- `duplicate_basename` (409)
+- `ignore_case_conflict` (409, inkl. Konfliktliste)
+- `invalid`, `invalid_boolean`, `invalid_enum`, `invalid_height`, `invalid_path`
+
+## Serverseitige Normalisierung
+
+- Basenames werden serverseitig einheitlich normalisiert:
+  - `trim`
+  - fuehrende Punkte entfernen
+  - bekannte Dateiendungen entfernen (`md`, `markdown`, `adoc`, `asciidoc`, `htm`, `html`)
+  - nur `[a-zA-Z0-9._-]` erlauben
+- `global_footer_root_path` und `global_footer_root_paths` werden serverseitig normalisiert:
+  - redundante Slashes werden reduziert
+  - `.`-Segmente werden entfernt
+  - `..`-Segmente sind ungueltig und werden mit `invalid_path` abgelehnt
+
+## Persistente Config-Keys
+
+- `fileslist_header`, `fileslist_footer`
+- `disable_workspace`
+- `header_editable`, `footer_editable`
+- `header_collapsed_height`, `header_focused_height`
+- `footer_collapsed_height`, `footer_focused_height`
+- `show_fade_overlay` (Legacy)
+- `header_show_fade_overlay`, `footer_show_fade_overlay`
+- `header_priority_mode`
+- `show_both_order`
+- `header_basename_display_mode`, `footer_basename_display_mode`
+- `global_footer_mode`
+- `global_footer_root_paths` (Array als JSON)
+- `global_footer_content`
+
+## Defaults (relevant)
+
+- `header_priority_mode = custom_first`
+- `show_both_order = custom_above`
+- `global_footer_mode = disabled`
+- `header/footer_basename_display_mode = highest_only`
+- Heights: `30vh` / `50vh`
+- keine vorbefuellten Basenames
