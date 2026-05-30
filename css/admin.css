@@ -124,6 +124,7 @@
   width: 100%;
   border-collapse: collapse;
   margin-top: 8px;
+  table-layout: fixed;
 }
 
 .files-readme-extended-settings__variables-table th,
@@ -132,4 +133,11 @@
   padding: 6px 8px;
   text-align: start;
   vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.files-readme-extended-settings__variables-table code {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
