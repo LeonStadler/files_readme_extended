@@ -96,8 +96,15 @@ export default {
 		globalFooterScopeMode() {
 			return this.config?.global_footer_scope_mode || 'global'
 		},
-		globalFooterScopePath() {
-			return normalizePath(this.config?.global_footer_scope_path || '')
+		globalFooterScopePaths() {
+			const configured = Array.isArray(this.config?.global_footer_scope_paths)
+				? this.config.global_footer_scope_paths
+				: []
+			if (configured.length > 0) {
+				return configured.map((path) => normalizePath(path)).filter(Boolean)
+			}
+			const legacyPath = normalizePath(this.config?.global_footer_scope_path || '')
+			return legacyPath ? [legacyPath] : []
 		},
 		globalFooterContent() {
 			return this.config?.global_footer_content || ''
@@ -313,7 +320,7 @@ export default {
 				))
 			}
 			if (scopeMode === 'folder') {
-				scopeMatches = !!this.globalFooterScopePath && currentPath === this.globalFooterScopePath
+				scopeMatches = this.globalFooterScopePaths.some((scopePath) => currentPath === scopePath)
 			}
 			if (!scopeMatches) {
 				return null

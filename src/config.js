@@ -34,6 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	const state = {
 		config: {},
 		globalFooterRootPaths: [],
+		globalFooterScopePaths: [],
 		renderContext: {},
 	}
 
@@ -96,10 +97,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
 		const priorityRow = document.getElementById('frx-header-priority-mode')?.closest('.files-readme-extended-settings__row')
 		const showBothOrderRow = document.getElementById('frx-show-both-order-row')
+		const globalFooterScopeRow = document.getElementById('frx-global-footer-scope-row')
 		const globalFooterSubtree = document.getElementById('frx-global-footer-subtree-settings')
 		const globalFooterFolder = document.getElementById('frx-global-footer-folder-settings')
-		const globalFooterContent = document.getElementById('frx-global-footer-content-wrap')
 		const globalFooterPreview = document.getElementById('frx-global-footer-preview-wrap')
+		const globalFooterEnabled = globalFooterApplyMode !== 'disabled'
 
 		if (priorityRow) {
 			priorityRow.classList.toggle('files-readme-extended-settings__hidden', disableWorkspace)
@@ -108,17 +110,17 @@ document.addEventListener('DOMContentLoaded', () => {
 			const showRow = !disableWorkspace && priorityMode === 'show_both'
 			showBothOrderRow.classList.toggle('files-readme-extended-settings__hidden', !showRow)
 		}
+		if (globalFooterScopeRow) {
+			globalFooterScopeRow.classList.toggle('files-readme-extended-settings__hidden', !globalFooterEnabled)
+		}
 		if (globalFooterSubtree) {
-			globalFooterSubtree.classList.toggle('files-readme-extended-settings__hidden', globalFooterScopeMode !== 'subtree')
+			globalFooterSubtree.classList.toggle('files-readme-extended-settings__hidden', !globalFooterEnabled || globalFooterScopeMode !== 'subtree')
 		}
 		if (globalFooterFolder) {
-			globalFooterFolder.classList.toggle('files-readme-extended-settings__hidden', globalFooterScopeMode !== 'folder')
-		}
-		if (globalFooterContent) {
-			globalFooterContent.classList.toggle('files-readme-extended-settings__hidden', globalFooterApplyMode === 'disabled')
+			globalFooterFolder.classList.toggle('files-readme-extended-settings__hidden', !globalFooterEnabled || globalFooterScopeMode !== 'folder')
 		}
 		if (globalFooterPreview) {
-			globalFooterPreview.classList.toggle('files-readme-extended-settings__hidden', globalFooterApplyMode === 'disabled')
+			globalFooterPreview.classList.toggle('files-readme-extended-settings__hidden', !globalFooterEnabled)
 		}
 	}
 
@@ -200,13 +202,13 @@ document.addEventListener('DOMContentLoaded', () => {
 			return
 		}
 		if (state.globalFooterRootPaths.includes(normalizedPath)) {
-			showNotification('Ordner ist bereits vorhanden')
+			showNotification('Folder is already in the list')
 			return
 		}
 		state.globalFooterRootPaths.push(normalizedPath)
 		saveGlobalFooterRootPaths().catch((error) => {
 			state.globalFooterRootPaths = state.globalFooterRootPaths.filter((path) => path !== normalizedPath)
-			handleApiError(error, 'Ordner konnte nicht gespeichert werden')
+			handleApiError(error, 'Folder could not be saved')
 		})
 	}
 
@@ -216,8 +218,103 @@ document.addEventListener('DOMContentLoaded', () => {
 		saveGlobalFooterRootPaths().catch((error) => {
 			state.globalFooterRootPaths = previous
 			renderGlobalFooterPaths()
-			handleApiError(error, 'Ordner konnte nicht entfernt werden')
+			handleApiError(error, 'Folder could not be removed')
 		})
+	}
+
+	const renderGlobalFooterScopePaths = () => {
+		const list = document.getElementById('frx-global-footer-scope-paths')
+		if (!list) {
+			return
+		}
+		list.innerHTML = ''
+		for (const path of state.globalFooterScopePaths) {
+			const item = document.createElement('li')
+			item.className = 'files-readme-extended-settings__list-item files-readme-extended-settings__list-item--path'
+			item.dataset.path = path
+
+			const label = document.createElement('span')
+			label.className = 'files-readme-extended-settings__basename'
+			label.textContent = path
+
+			const actions = document.createElement('div')
+			actions.className = 'files-readme-extended-settings__actions'
+			const removeButton = document.createElement('button')
+			removeButton.type = 'button'
+			removeButton.className = 'frx-global-footer-scope-path-delete icon-delete'
+			removeButton.dataset.path = path
+			removeButton.setAttribute('aria-label', 'Remove')
+			removeButton.addEventListener('click', () => {
+				removeGlobalFooterScopePath(path)
+			})
+			actions.append(removeButton)
+			item.append(label, actions)
+			list.appendChild(item)
+		}
+	}
+
+	const saveGlobalFooterScopePaths = () => postSetting('global_footer_scope_paths', JSON.stringify(state.globalFooterScopePaths))
+		.then(() => {
+			setConfigValue('global_footer_scope_paths', [...state.globalFooterScopePaths])
+			setConfigValue('global_footer_scope_path', state.globalFooterScopePaths[0] || '')
+			refreshRuntimeConfig()
+			renderGlobalFooterScopePaths()
+			renderTemplateVariableExamples()
+			updateGlobalFooterPreview()
+		})
+
+	const addGlobalFooterScopePath = (rawPath) => {
+		const normalizedPath = normalizeFolderPath(rawPath, { allowEmpty: true })
+		if (!normalizedPath) {
+			return
+		}
+		if (state.globalFooterScopePaths.includes(normalizedPath)) {
+			showNotification('Folder is already in the list')
+			return
+		}
+		state.globalFooterScopePaths.push(normalizedPath)
+		saveGlobalFooterScopePaths().catch((error) => {
+			state.globalFooterScopePaths = state.globalFooterScopePaths.filter((path) => path !== normalizedPath)
+			handleApiError(error, 'Folder could not be saved')
+		})
+	}
+
+	const removeGlobalFooterScopePath = (pathToRemove) => {
+		const previous = [...state.globalFooterScopePaths]
+		state.globalFooterScopePaths = state.globalFooterScopePaths.filter((path) => path !== pathToRemove)
+		saveGlobalFooterScopePaths().catch((error) => {
+			state.globalFooterScopePaths = previous
+			renderGlobalFooterScopePaths()
+			handleApiError(error, 'Folder could not be removed')
+		})
+	}
+
+	const pickFolderPath = (onSelected) => {
+		const fallback = () => {
+			const selected = window.prompt('Enter folder path (e.g. /Documents/Projects):', '/')
+			if (selected) {
+				onSelected(selected)
+			}
+		}
+		if (typeof OC?.dialogs?.filepicker !== 'function') {
+			fallback()
+			return
+		}
+		try {
+			OC.dialogs.filepicker(
+				'Choose folder',
+				(path) => {
+					if (path) {
+						onSelected(path)
+					}
+				},
+				false,
+				'httpd/unix-directory',
+			)
+		} catch (error) {
+			handleApiError(error, 'Folder picker could not be opened')
+			fallback()
+		}
 	}
 
 	const updateMoveButtons = (list) => {
@@ -363,7 +460,7 @@ document.addEventListener('DOMContentLoaded', () => {
 					refreshRuntimeConfig()
 				})
 				.catch((error) => {
-					handleApiError(error, 'Einstellung konnte nicht gespeichert werden')
+					handleApiError(error, 'Setting could not be saved')
 					event.target.checked = !event.target.checked
 				})
 		})
@@ -386,7 +483,7 @@ document.addEventListener('DOMContentLoaded', () => {
 					refreshRuntimeConfig()
 				})
 				.catch((error) => {
-					handleApiError(error, 'Höhe konnte nicht gespeichert werden')
+					handleApiError(error, 'Height could not be saved')
 				})
 		}
 
@@ -414,7 +511,7 @@ document.addEventListener('DOMContentLoaded', () => {
 					refreshRuntimeConfig()
 				})
 				.catch((error) => {
-					handleApiError(error, 'Einstellung konnte nicht gespeichert werden')
+					handleApiError(error, 'Setting could not be saved')
 				})
 		})
 	}
@@ -435,7 +532,7 @@ document.addEventListener('DOMContentLoaded', () => {
 					refreshRuntimeConfig()
 				})
 				.catch((error) => {
-					handleApiError(error, 'Text konnte nicht gespeichert werden')
+					handleApiError(error, 'Text could not be saved')
 				})
 		}
 
@@ -480,7 +577,7 @@ document.addEventListener('DOMContentLoaded', () => {
 					updateMoveButtons(list)
 				})
 				.catch((error) => {
-					handleApiError(error, 'Basename konnte nicht entfernt werden')
+					handleApiError(error, 'Basename could not be removed')
 				})
 		})
 	}
@@ -518,7 +615,7 @@ document.addEventListener('DOMContentLoaded', () => {
 					updateMoveButtons(list)
 				})
 				.catch((error) => {
-					handleApiError(error, 'Basename konnte nicht verschoben werden')
+					handleApiError(error, 'Basename could not be moved')
 				})
 		})
 	}
@@ -537,7 +634,7 @@ document.addEventListener('DOMContentLoaded', () => {
 				),
 			).catch((error) => {
 				checkbox.checked = !checkbox.checked
-				handleApiError(error, 'Hidden-Option konnte nicht gespeichert werden')
+				handleApiError(error, 'Hidden option could not be saved')
 			})
 		})
 	}
@@ -558,7 +655,7 @@ document.addEventListener('DOMContentLoaded', () => {
 					.filter((name) => name !== fileName && name.toLowerCase() === fileName.toLowerCase())
 				if (duplicates.length > 0) {
 					checkbox.checked = false
-					showNotification(`Ignore case wird mit ${duplicates.join(', ')} zusammengefuehrt`, 'success')
+					showNotification(`Ignore case will merge with ${duplicates.join(', ')}`, 'success')
 				}
 			}
 			axios.patch(
@@ -575,10 +672,10 @@ document.addEventListener('DOMContentLoaded', () => {
 				const apiError = error?.response?.data?.error
 				const conflicts = error?.response?.data?.conflicts
 				if (apiError === 'ignore_case_conflict' && Array.isArray(conflicts) && conflicts.length > 0) {
-					showNotification(`Ignore case nicht moeglich: Konflikt mit ${conflicts.join(', ')}`, 'error')
+					showNotification(`Ignore case not possible: conflict with ${conflicts.join(', ')}`, 'error')
 					return
 				}
-				handleApiError(error, 'Case-Option konnte nicht gespeichert werden')
+				handleApiError(error, 'Case option could not be saved')
 			})
 		})
 	}
@@ -600,12 +697,12 @@ document.addEventListener('DOMContentLoaded', () => {
 			}
 			const normalizedBasename = normalizeBasename(rawValue)
 			if (!normalizedBasename) {
-				showNotification('Ungueltiger Basename', 'error')
+				showNotification('Invalid basename', 'error')
 				return
 			}
 			const existing = getBasenameList(zone)
 			if (existing.includes(normalizedBasename)) {
-				showNotification(`Basename ${normalizedBasename} ist bereits vorhanden`, 'error')
+				showNotification(`Basename ${normalizedBasename} already exists`, 'error')
 				return
 			}
 
@@ -630,25 +727,25 @@ document.addEventListener('DOMContentLoaded', () => {
 						bindIgnoreCaseToggle(listItem.querySelector('.frx-fileslist-ignorecase'))
 						updateMoveButtons(list)
 					}
-					showNotification(response.data?.merged ? 'Basenames zusammengefuehrt' : 'Basename gespeichert')
+					showNotification(response.data?.merged ? 'Basenames merged' : 'Basename saved')
 					input.value = ''
 				})
 				.catch((error) => {
 					const apiError = error?.response?.data?.error
 					if (apiError === 'duplicate_basename') {
-						showNotification(`Basename ${normalizedBasename} ist bereits vorhanden`, 'error')
+						showNotification(`Basename ${normalizedBasename} already exists`, 'error')
 						return
 					}
 					if (apiError === 'ignore_case_conflict') {
 						const conflicts = error?.response?.data?.conflicts
 						if (Array.isArray(conflicts) && conflicts.length > 0) {
-							showNotification(`Basename kollidiert mit Ignore case Eintrag: ${conflicts.join(', ')}`, 'error')
+							showNotification(`Basename conflicts with ignore-case entry: ${conflicts.join(', ')}`, 'error')
 							return
 						}
-						showNotification('Ignore case Konflikt mit bestehendem Basename', 'error')
+						showNotification('Ignore case conflict with existing basename', 'error')
 						return
 					}
-					handleApiError(error, 'Basename konnte nicht hinzugefügt werden')
+					handleApiError(error, 'Basename could not be added')
 				})
 		})
 	}
@@ -667,8 +764,9 @@ document.addEventListener('DOMContentLoaded', () => {
 	const addRootPathButton = document.getElementById('frx-global-footer-root-path-add')
 	const rootPathInput = document.getElementById('frx-global-footer-root-path-input')
 	const pickRootPathButton = document.getElementById('frx-global-footer-root-path-pick')
-	const globalFooterScopePath = document.getElementById('frx-global-footer-scope-path')
-	const globalFooterScopePathPickButton = document.getElementById('frx-global-footer-scope-path-pick')
+	const addScopePathButton = document.getElementById('frx-global-footer-scope-path-add')
+	const scopePathInput = document.getElementById('frx-global-footer-scope-path-input')
+	const pickScopePathButton = document.getElementById('frx-global-footer-scope-path-pick')
 	const globalFooterContent = document.getElementById('frx-global-footer-content')
 	const headerFadeOverlay = document.getElementById('frx-header-show-fade-overlay')
 	const footerFadeOverlay = document.getElementById('frx-footer-show-fade-overlay')
@@ -691,7 +789,6 @@ document.addEventListener('DOMContentLoaded', () => {
 	setConfigValue('show_both_order', showBothOrder?.value || 'custom_above')
 	setConfigValue('global_footer_apply_mode', globalFooterApplyMode?.value || 'disabled')
 	setConfigValue('global_footer_scope_mode', globalFooterScopeMode?.value || 'global')
-	setConfigValue('global_footer_scope_path', normalizeFolderPath(globalFooterScopePath?.value || '', { allowEmpty: true }))
 	setConfigValue('global_footer_mode', deriveLegacyGlobalFooterMode())
 	setConfigValue('global_footer_content', globalFooterContent?.value || '')
 	setConfigValue('header_show_fade_overlay', headerFadeOverlay?.checked ? 'true' : 'false')
@@ -706,7 +803,15 @@ document.addEventListener('DOMContentLoaded', () => {
 	setConfigValue('global_footer_root_paths', [...state.globalFooterRootPaths])
 	setConfigValue('global_footer_root_path', state.globalFooterRootPaths[0] || '')
 
+	const initialScopePaths = [...document.querySelectorAll('#frx-global-footer-scope-paths [data-path]')]
+		.map((element) => normalizeFolderPath(element.dataset.path, { allowEmpty: true }))
+		.filter(Boolean)
+	state.globalFooterScopePaths = [...new Set(initialScopePaths)]
+	setConfigValue('global_footer_scope_paths', [...state.globalFooterScopePaths])
+	setConfigValue('global_footer_scope_path', state.globalFooterScopePaths[0] || '')
+
 	renderGlobalFooterPaths()
+	renderGlobalFooterScopePaths()
 	applyConditionalVisibility()
 	renderTemplateVariableExamples()
 	updateGlobalFooterPreview()
@@ -728,78 +833,92 @@ document.addEventListener('DOMContentLoaded', () => {
 	})
 
 	pickRootPathButton?.addEventListener('click', () => {
-		const fallback = () => {
-			const selected = window.prompt('Ordnerpfad eingeben (z. B. /Documents/Projects):', '/')
-			if (selected) {
-				addGlobalFooterPath(selected)
-			}
-		}
-		if (typeof OC?.dialogs?.filepicker !== 'function') {
-			fallback()
-			return
-		}
-		try {
-			OC.dialogs.filepicker(
-				'Choose folder',
-				(path) => {
-					if (path) {
-						addGlobalFooterPath(path)
-					}
-				},
-				false,
-				'httpd/unix-directory',
-			)
-		} catch (error) {
-			handleApiError(error, 'Ordnerauswahl konnte nicht geöffnet werden')
-			fallback()
+		pickFolderPath((path) => addGlobalFooterPath(path))
+	})
+
+	addScopePathButton?.addEventListener('click', () => {
+		const value = scopePathInput?.value || ''
+		addGlobalFooterScopePath(value)
+		if (scopePathInput) {
+			scopePathInput.value = ''
 		}
 	})
 
-	const saveScopePath = () => {
-		const normalized = normalizeFolderPath(globalFooterScopePath?.value || '', { allowEmpty: true })
-		if (globalFooterScopePath) {
-			globalFooterScopePath.value = normalized
+	scopePathInput?.addEventListener('keydown', (event) => {
+		if (event.key !== 'Enter') {
+			return
 		}
-		postSetting('global_footer_scope_path', normalized)
-			.then(() => {
-				setConfigValue('global_footer_scope_path', normalized)
+		event.preventDefault()
+		addScopePathButton?.click()
+	})
+
+	pickScopePathButton?.addEventListener('click', () => {
+		pickFolderPath((path) => addGlobalFooterScopePath(path))
+	})
+
+	const resetConfirmDialog = document.getElementById('frx-reset-confirm-dialog')
+	const resetConfirmAccept = document.getElementById('frx-reset-confirm-accept')
+	const resetConfirmCancel = document.getElementById('frx-reset-confirm-cancel')
+	const resetConfirmBackdrop = resetConfirmDialog?.querySelector('[data-frx-reset-cancel]')
+
+	const confirmResetSettings = () => new Promise((resolve) => {
+		if (!resetConfirmDialog || !resetConfirmAccept || !resetConfirmCancel) {
+			resolve(window.confirm('Reset all README Extended settings to installation defaults? This cannot be undone.'))
+			return
+		}
+
+		const cleanup = () => {
+			resetConfirmDialog.classList.add('files-readme-extended-settings__hidden')
+			resetConfirmDialog.setAttribute('aria-hidden', 'true')
+			resetConfirmAccept.removeEventListener('click', onAccept)
+			resetConfirmCancel.removeEventListener('click', onCancel)
+			resetConfirmBackdrop?.removeEventListener('click', onCancel)
+			document.removeEventListener('keydown', onKeyDown)
+		}
+
+		const onAccept = () => {
+			cleanup()
+			resolve(true)
+		}
+		const onCancel = () => {
+			cleanup()
+			resolve(false)
+		}
+		const onKeyDown = (event) => {
+			if (event.key === 'Escape') {
+				onCancel()
+			}
+		}
+
+		resetConfirmDialog.classList.remove('files-readme-extended-settings__hidden')
+		resetConfirmDialog.setAttribute('aria-hidden', 'false')
+		resetConfirmAccept.addEventListener('click', onAccept)
+		resetConfirmCancel.addEventListener('click', onCancel)
+		resetConfirmBackdrop?.addEventListener('click', onCancel)
+		document.addEventListener('keydown', onKeyDown)
+		resetConfirmCancel.focus()
+	})
+
+	const resetSettingsButton = document.getElementById('frx-reset-settings')
+	resetSettingsButton?.addEventListener('click', async () => {
+		const confirmed = await confirmResetSettings()
+		if (!confirmed) {
+			return
+		}
+
+		resetSettingsButton.disabled = true
+		try {
+			const response = await axios.post(generateUrl('/apps/files_readme_extended/config/reset'))
+			if (response?.data && typeof response.data === 'object') {
+				Object.assign(state.config, response.data)
 				refreshRuntimeConfig()
-			})
-			.catch((error) => {
-				handleApiError(error, 'Ordnerpfad konnte nicht gespeichert werden')
-			})
-	}
-
-	globalFooterScopePath?.addEventListener('change', saveScopePath)
-	globalFooterScopePath?.addEventListener('blur', saveScopePath)
-
-	globalFooterScopePathPickButton?.addEventListener('click', () => {
-		const fallback = () => {
-			const selected = window.prompt('Ordnerpfad eingeben (z. B. /Documents/ProjectA):', globalFooterScopePath?.value || '/')
-			if (selected && globalFooterScopePath) {
-				globalFooterScopePath.value = selected
-				saveScopePath()
 			}
-		}
-		if (typeof OC?.dialogs?.filepicker !== 'function') {
-			fallback()
-			return
-		}
-		try {
-			OC.dialogs.filepicker(
-				'Choose folder',
-				(path) => {
-					if (path && globalFooterScopePath) {
-						globalFooterScopePath.value = path
-						saveScopePath()
-					}
-				},
-				false,
-				'httpd/unix-directory',
-			)
+			showNotification('Settings were reset to installation defaults')
+			window.location.reload()
 		} catch (error) {
-			handleApiError(error, 'Ordnerauswahl konnte nicht geöffnet werden')
-			fallback()
+			resetSettingsButton.disabled = false
+			handleApiError(error, 'Settings could not be reset')
 		}
 	})
+
 })

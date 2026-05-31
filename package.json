@@ -1,6 +1,6 @@
 {
   "name": "files_readme_extended",
-  "version": "0.5.2",
+  "version": "0.5.5",
   "description": "Native Nextcloud header and footer markdown zones",
   "license": "AGPL-3.0-or-later",
   "scripts": {

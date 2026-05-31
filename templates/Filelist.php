@@ -238,15 +238,15 @@ style('files_readme_extended', 'admin');
 				<option value="if_missing"<?php if (($_['global_footer_apply_mode'] ?? 'disabled') === 'if_missing'): ?> selected<?php endif; ?>><?php p($l->t('Only if no local footer exists')); ?></option>
 			</select>
 		</p>
-		<p class="files-readme-extended-settings__row">
+		<p id="frx-global-footer-scope-row" class="files-readme-extended-settings__row<?php if (($_['global_footer_apply_mode'] ?? 'disabled') === 'disabled'): ?> files-readme-extended-settings__hidden<?php endif; ?>">
 			<label for="frx-global-footer-scope-mode"><?php p($l->t('Where to apply global footer')); ?></label>
 			<select id="frx-global-footer-scope-mode" class="files-readme-extended-settings__input">
 				<option value="global"<?php if (($_['global_footer_scope_mode'] ?? 'global') === 'global'): ?> selected<?php endif; ?>><?php p($l->t('Everywhere')); ?></option>
 				<option value="subtree"<?php if (($_['global_footer_scope_mode'] ?? 'global') === 'subtree'): ?> selected<?php endif; ?>><?php p($l->t('In selected subtree(s)')); ?></option>
-				<option value="folder"<?php if (($_['global_footer_scope_mode'] ?? 'global') === 'folder'): ?> selected<?php endif; ?>><?php p($l->t('In one specific folder')); ?></option>
+				<option value="folder"<?php if (($_['global_footer_scope_mode'] ?? 'global') === 'folder'): ?> selected<?php endif; ?>><?php p($l->t('Specific folders')); ?></option>
 			</select>
 		</p>
-		<div id="frx-global-footer-subtree-settings">
+		<div id="frx-global-footer-subtree-settings" class="<?php if (($_['global_footer_scope_mode'] ?? 'global') !== 'subtree'): ?>files-readme-extended-settings__hidden<?php endif; ?>">
 			<label><?php p($l->t('Subtree root folders')); ?></label>
 			<p class="settings-hint"><?php p($l->t('Add one or more folders. Global footer will be shown in these folders and their subfolders.')); ?></p>
 			<ul id="frx-global-footer-root-paths" class="files-readme-extended-settings__list">
@@ -270,13 +270,27 @@ style('files_readme_extended', 'admin');
 				<button type="button" id="frx-global-footer-root-path-pick" class="button"><?php p($l->t('Choose folder')); ?></button>
 			</div>
 		</div>
-		<div id="frx-global-footer-folder-settings" class="files-readme-extended-settings__hidden">
-			<label for="frx-global-footer-scope-path"><?php p($l->t('Folder path')); ?></label>
+		<div id="frx-global-footer-folder-settings" class="<?php if (($_['global_footer_scope_mode'] ?? 'global') !== 'folder'): ?>files-readme-extended-settings__hidden<?php endif; ?>">
+			<label><?php p($l->t('Specific folders')); ?></label>
+			<p class="settings-hint"><?php p($l->t('Add one or more folders. Global footer applies only in these exact folders, not in subfolders.')); ?></p>
+			<ul id="frx-global-footer-scope-paths" class="files-readme-extended-settings__list">
+				<?php foreach (($_['global_footer_scope_paths'] ?? []) as $path): ?>
+					<li class="files-readme-extended-settings__list-item files-readme-extended-settings__list-item--path"
+						data-path="<?php p($path); ?>">
+						<span class="files-readme-extended-settings__basename"><?php p($path); ?></span>
+						<div class="files-readme-extended-settings__actions">
+							<button type="button"
+								class="frx-global-footer-scope-path-delete icon-delete"
+								data-path="<?php p($path); ?>"
+								aria-label="<?php p($l->t('Remove')); ?>"></button>
+						</div>
+					</li>
+				<?php endforeach; ?>
+			</ul>
 			<div class="files-readme-extended-settings__add">
-				<input type="text" id="frx-global-footer-scope-path"
-					class="files-readme-extended-settings__input"
-					value="<?php p($_['global_footer_scope_path'] ?? ''); ?>"
+				<input type="text" id="frx-global-footer-scope-path-input"
 					placeholder="<?php p($l->t('/Documents/ProjectA')); ?>" />
+				<button type="button" id="frx-global-footer-scope-path-add" class="button"><?php p($l->t('Add folder')); ?></button>
 				<button type="button" id="frx-global-footer-scope-path-pick" class="button"><?php p($l->t('Choose folder')); ?></button>
 			</div>
 		</div>
@@ -395,4 +409,37 @@ style('files_readme_extended', 'admin');
 			</table>
 		</details>
 	</fieldset>
+
+	<fieldset class="files-readme-extended-settings__danger-zone">
+		<legend><?php p($l->t('Danger zone')); ?></legend>
+		<p class="settings-hint">
+			<?php p($l->t('Restore all plugin settings to their installation defaults (basenames, heights, global footer, priorities).')); ?>
+		</p>
+		<button type="button" id="frx-reset-settings" class="button warning">
+			<?php p($l->t('Reset all settings to defaults')); ?>
+		</button>
+	</fieldset>
+
+	<div id="frx-reset-confirm-dialog"
+		class="files-readme-extended-settings__dialog files-readme-extended-settings__hidden"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="frx-reset-confirm-title"
+		aria-hidden="true">
+		<div class="files-readme-extended-settings__dialog-backdrop" data-frx-reset-cancel></div>
+		<div class="files-readme-extended-settings__dialog-panel">
+			<h3 id="frx-reset-confirm-title"><?php p($l->t('Reset settings?')); ?></h3>
+			<p class="files-readme-extended-settings__dialog-text">
+				<?php p($l->t('All README Extended settings will be restored to their installation defaults. This cannot be undone.')); ?>
+			</p>
+			<div class="files-readme-extended-settings__dialog-actions">
+				<button type="button" id="frx-reset-confirm-cancel" class="button">
+					<?php p($l->t('Cancel')); ?>
+				</button>
+				<button type="button" id="frx-reset-confirm-accept" class="button warning">
+					<?php p($l->t('Reset settings')); ?>
+				</button>
+			</div>
+		</div>
+	</div>
 </div>

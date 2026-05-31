@@ -8,6 +8,8 @@ Basis: `/apps/files_readme_extended`
   - komplette aktuelle Konfiguration (nur Admin-Session, nicht oeffentlich)
 - `POST /config`
   - generischer Config-Write (`key`, `value`)
+- `POST /config/reset`
+  - setzt alle Plugin-Einstellungen auf Install-Defaults zurueck (nur Admin)
 - `PUT /config/filenames/{zone}/{file}`
   - Basename hinzufuegen
 - `DELETE /config/filenames/{zone}/{file}`
@@ -52,7 +54,8 @@ Basis: `/apps/files_readme_extended`
 - `global_footer_mode` (Legacy-Kompatibilitaet)
 - `global_footer_apply_mode`
 - `global_footer_scope_mode`
-- `global_footer_scope_path`
+- `global_footer_scope_path` (Legacy, erster Eintrag)
+- `global_footer_scope_paths` (Array als JSON, exakte Ordner bei Scope `folder`)
 - `global_footer_root_paths` (Array als JSON)
 - `global_footer_content`
 

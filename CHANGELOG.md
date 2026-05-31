@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.5 - 2026-05-30
+
+### Features
+
+- 2026-05-30: Global footer scope **Specific folders** supports multiple exact folder paths via `global_footer_scope_paths` (no subfolder inheritance); legacy single `global_footer_scope_path` is migrated automatically (`lib/Services/Config.php`, `lib/Controller/ConfigController.php`, `templates/Filelist.php`, `src/config.js`, `src/view/ZoneView.vue`, `docs/03-admin-settings.md`, `docs/06-api-und-konfiguration.md`).
+
+## 0.5.4 - 2026-05-30
+
+### Features
+
+- 2026-05-30: Added admin danger-zone reset button with confirmation dialog to restore all plugin settings to installation defaults via `POST /config/reset` (`lib/Services/Config.php`, `lib/Controller/ConfigController.php`, `templates/Filelist.php`, `src/config.js`, `css/admin.css`).
+
+## 0.5.3 - 2026-05-30
+
+### Features
+
+- 2026-05-30: Consolidated first-install defaults for workspace visibility, zone heights, fade overlays, default Header/Footer basenames (hidden + ignore case), global footer markdown template, and admin UI scope hiding when global footer is disabled (`lib/Services/Config.php`, `templates/Filelist.php`, `src/config.js`, `docs/03-admin-settings.md`).
+
 ## 0.5.2 - 2026-05-30
 
 ### Features

@@ -30,6 +30,7 @@ class ConfigController extends Controller {
 		'global_footer_apply_mode',
 		'global_footer_scope_mode',
 		'global_footer_scope_path',
+		'global_footer_scope_paths',
 		'global_footer_root_path',
 		'global_footer_root_paths',
 		'global_footer_content',
@@ -70,6 +71,10 @@ class ConfigController extends Controller {
 
 	public function getConfig(): DataResponse {
 		return new DataResponse($this->config->getAllAppValue());
+	}
+
+	public function resetConfig(): DataResponse {
+		return new DataResponse($this->config->resetToInstallDefaults());
 	}
 
 	/**
@@ -123,7 +128,19 @@ class ConfigController extends Controller {
 				return new DataResponse(['error' => 'invalid_path'], Http::STATUS_BAD_REQUEST);
 			}
 			$this->config->setAppValue($key, $normalizedPath);
-			return new DataResponse(['key' => $key, 'value' => $normalizedPath]);
+			$paths = $normalizedPath === '' ? [] : [$normalizedPath];
+			$this->config->setAppValue('global_footer_scope_paths', json_encode($paths));
+			return new DataResponse(['key' => $key, 'value' => $normalizedPath, 'paths' => $paths]);
+		}
+
+		if ($key === 'global_footer_scope_paths') {
+			$normalizedPaths = $this->normalizeFolderPathList($value);
+			if ($normalizedPaths === null) {
+				return new DataResponse(['error' => 'invalid_path'], Http::STATUS_BAD_REQUEST);
+			}
+			$this->config->setAppValue($key, json_encode($normalizedPaths));
+			$this->config->setAppValue('global_footer_scope_path', $normalizedPaths[0] ?? '');
+			return new DataResponse(['key' => $key, 'value' => $normalizedPaths]);
 		}
 
 		if ($key === 'global_footer_root_path') {

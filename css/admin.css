@@ -141,3 +141,59 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.files-readme-extended-settings__danger-zone {
+  border-color: var(--color-error);
+}
+
+.files-readme-extended-settings__danger-zone .button.warning {
+  margin-top: 4px;
+}
+
+.files-readme-extended-settings__dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.files-readme-extended-settings__dialog.files-readme-extended-settings__hidden {
+  display: none;
+}
+
+.files-readme-extended-settings__dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.files-readme-extended-settings__dialog-panel {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 480px);
+  border: 1px solid var(--color-border-dark);
+  border-radius: 12px;
+  padding: 20px;
+  background: var(--color-main-background);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+.files-readme-extended-settings__dialog-panel h3 {
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+
+.files-readme-extended-settings__dialog-text {
+  margin: 0 0 16px;
+  color: var(--color-text-maxcontrast);
+}
+
+.files-readme-extended-settings__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}

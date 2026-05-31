@@ -7,13 +7,34 @@ namespace OCA\FilesReadmeExtended\Services;
 use OCP\IConfig;
 
 class Config {
-	public const DEFAULT_COLLAPSED_HEIGHT = '30vh';
-	public const DEFAULT_FOCUSED_HEIGHT = '50vh';
+	public const DEFAULT_HEADER_COLLAPSED_HEIGHT = '30vh';
+	public const DEFAULT_HEADER_FOCUSED_HEIGHT = '50vh';
+	public const DEFAULT_FOOTER_COLLAPSED_HEIGHT = '10vh';
+	public const DEFAULT_FOOTER_FOCUSED_HEIGHT = '30vh';
 	public const DEFAULT_HEADER_PRIORITY_MODE = 'custom_first';
 	public const DEFAULT_SHOW_BOTH_ORDER = 'custom_above';
 	public const DEFAULT_GLOBAL_FOOTER_APPLY_MODE = 'disabled';
 	public const DEFAULT_GLOBAL_FOOTER_SCOPE_MODE = 'global';
 	public const DEFAULT_BASENAME_DISPLAY_MODE = 'highest_only';
+	public const DEFAULT_GLOBAL_FOOTER_CONTENT = 'Copyright {{date.year}} | [{{nc.name}}]({{nc.url}})';
+
+	/** @var array<int, array{name: string, allowHidden: bool, ignoreCase: bool}> */
+	private const DEFAULT_HEADER_BASENAME_ENTRIES = [
+		[
+			'name' => 'Header',
+			'allowHidden' => true,
+			'ignoreCase' => true,
+		],
+	];
+
+	/** @var array<int, array{name: string, allowHidden: bool, ignoreCase: bool}> */
+	private const DEFAULT_FOOTER_BASENAME_ENTRIES = [
+		[
+			'name' => 'Footer',
+			'allowHidden' => true,
+			'ignoreCase' => true,
+		],
+	];
 
 	private IConfig $config;
 	private string $appName;
@@ -30,6 +51,49 @@ class Config {
 
 	public function setAppValue(string $key, string $value): void {
 		$this->config->setAppValue($this->appName, $key, $value);
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	public function resetToInstallDefaults(): array {
+		foreach ($this->buildInstallDefaultMap() as $key => $value) {
+			$this->setAppValue($key, $value);
+		}
+
+		return $this->getAllAppValue();
+	}
+
+	/**
+	 * @return array<string, string>
+	 */
+	private function buildInstallDefaultMap(): array {
+		return [
+			'disable_workspace' => 'false',
+			'header_editable' => 'true',
+			'footer_editable' => 'false',
+			'header_collapsed_height' => self::DEFAULT_HEADER_COLLAPSED_HEIGHT,
+			'header_focused_height' => self::DEFAULT_HEADER_FOCUSED_HEIGHT,
+			'footer_collapsed_height' => self::DEFAULT_FOOTER_COLLAPSED_HEIGHT,
+			'footer_focused_height' => self::DEFAULT_FOOTER_FOCUSED_HEIGHT,
+			'show_fade_overlay' => 'true',
+			'header_show_fade_overlay' => 'true',
+			'footer_show_fade_overlay' => 'false',
+			'header_priority_mode' => self::DEFAULT_HEADER_PRIORITY_MODE,
+			'show_both_order' => self::DEFAULT_SHOW_BOTH_ORDER,
+			'header_basename_display_mode' => self::DEFAULT_BASENAME_DISPLAY_MODE,
+			'footer_basename_display_mode' => self::DEFAULT_BASENAME_DISPLAY_MODE,
+			'global_footer_mode' => 'disabled',
+			'global_footer_apply_mode' => self::DEFAULT_GLOBAL_FOOTER_APPLY_MODE,
+			'global_footer_scope_mode' => self::DEFAULT_GLOBAL_FOOTER_SCOPE_MODE,
+			'global_footer_scope_path' => '',
+			'global_footer_scope_paths' => '[]',
+			'global_footer_root_path' => '',
+			'global_footer_root_paths' => '[]',
+			'global_footer_content' => self::DEFAULT_GLOBAL_FOOTER_CONTENT,
+			'fileslist_header' => json_encode(self::DEFAULT_HEADER_BASENAME_ENTRIES) ?: '[]',
+			'fileslist_footer' => json_encode(self::DEFAULT_FOOTER_BASENAME_ENTRIES) ?: '[]',
+		];
 	}
 
 	public function normalizeBasenameForConfig(string $value): string {
@@ -97,6 +161,7 @@ class Config {
 			'global_footer_apply_mode' => $all['global_footer_apply_mode'],
 			'global_footer_scope_mode' => $all['global_footer_scope_mode'],
 			'global_footer_scope_path' => $all['global_footer_scope_path'],
+			'global_footer_scope_paths' => $all['global_footer_scope_paths'],
 			'global_footer_root_path' => $all['global_footer_root_path'],
 			'global_footer_root_paths' => $all['global_footer_root_paths'],
 			'global_footer_content' => '',
@@ -111,6 +176,7 @@ class Config {
 			$runtime['global_footer_apply_mode'] = 'disabled';
 			$runtime['global_footer_scope_mode'] = 'global';
 			$runtime['global_footer_scope_path'] = '';
+			$runtime['global_footer_scope_paths'] = [];
 			$runtime['global_footer_root_path'] = '';
 			$runtime['global_footer_root_paths'] = [];
 			$runtime['global_footer_content'] = '';
@@ -127,6 +193,12 @@ class Config {
 		$footerEntries = $this->decodeBasenameEntries($this->getAppValue('fileslist_footer'));
 		$globalFooterRootPaths = $this->decodeFolderPathEntries($this->getAppValue('global_footer_root_paths'));
 		$globalFooterRootPath = $globalFooterRootPaths[0] ?? '';
+		$globalFooterScopePaths = $this->decodeFolderPathEntries($this->getAppValue('global_footer_scope_paths'));
+		$legacyScopePath = $this->normalizeFolderPathForConfig($this->getAppValue('global_footer_scope_path'));
+		if (count($globalFooterScopePaths) === 0 && $legacyScopePath !== '') {
+			$globalFooterScopePaths = [$legacyScopePath];
+		}
+		$globalFooterScopePath = $globalFooterScopePaths[0] ?? '';
 
 		return [
 			'fileslist_header' => $headerEntries,
@@ -151,7 +223,8 @@ class Config {
 			),
 			'global_footer_apply_mode' => $this->getAppValue('global_footer_apply_mode'),
 			'global_footer_scope_mode' => $this->getAppValue('global_footer_scope_mode'),
-			'global_footer_scope_path' => $this->getAppValue('global_footer_scope_path'),
+			'global_footer_scope_path' => $globalFooterScopePath,
+			'global_footer_scope_paths' => $globalFooterScopePaths,
 			'global_footer_root_path' => $globalFooterRootPath,
 			'global_footer_root_paths' => $globalFooterRootPaths,
 			'global_footer_content' => $this->getAppValue('global_footer_content'),
@@ -178,6 +251,7 @@ class Config {
 			'global_footer_apply_mode' => $this->getAppValue('global_footer_apply_mode'),
 			'global_footer_scope_mode' => $this->getAppValue('global_footer_scope_mode'),
 			'global_footer_scope_path' => $this->getAppValue('global_footer_scope_path'),
+			'global_footer_scope_paths' => $this->getAppValue('global_footer_scope_paths'),
 			'global_footer_root_path' => $this->getAppValue('global_footer_root_path'),
 			'global_footer_root_paths' => $this->getAppValue('global_footer_root_paths'),
 			'global_footer_content' => $this->getAppValue('global_footer_content'),
@@ -187,16 +261,16 @@ class Config {
 
 		$writes = [];
 
-		$this->applyDefaultIfMissing($writes, $current, 'disable_workspace', 'true');
+		$this->applyDefaultIfMissing($writes, $current, 'disable_workspace', 'false');
 		$this->applyDefaultIfMissing($writes, $current, 'header_editable', 'true');
-		$this->applyDefaultIfMissing($writes, $current, 'footer_editable', 'true');
-		$this->applyDefaultIfMissing($writes, $current, 'header_collapsed_height', self::DEFAULT_COLLAPSED_HEIGHT);
-		$this->applyDefaultIfMissing($writes, $current, 'header_focused_height', self::DEFAULT_FOCUSED_HEIGHT);
-		$this->applyDefaultIfMissing($writes, $current, 'footer_collapsed_height', self::DEFAULT_COLLAPSED_HEIGHT);
-		$this->applyDefaultIfMissing($writes, $current, 'footer_focused_height', self::DEFAULT_FOCUSED_HEIGHT);
+		$this->applyDefaultIfMissing($writes, $current, 'footer_editable', 'false');
+		$this->applyDefaultIfMissing($writes, $current, 'header_collapsed_height', self::DEFAULT_HEADER_COLLAPSED_HEIGHT);
+		$this->applyDefaultIfMissing($writes, $current, 'header_focused_height', self::DEFAULT_HEADER_FOCUSED_HEIGHT);
+		$this->applyDefaultIfMissing($writes, $current, 'footer_collapsed_height', self::DEFAULT_FOOTER_COLLAPSED_HEIGHT);
+		$this->applyDefaultIfMissing($writes, $current, 'footer_focused_height', self::DEFAULT_FOOTER_FOCUSED_HEIGHT);
 		$this->applyDefaultIfMissing($writes, $current, 'show_fade_overlay', 'true');
-		$this->applyDefaultIfMissing($writes, $current, 'header_show_fade_overlay', $current['show_fade_overlay'] === 'false' ? 'false' : 'true');
-		$this->applyDefaultIfMissing($writes, $current, 'footer_show_fade_overlay', $current['show_fade_overlay'] === 'false' ? 'false' : 'true');
+		$this->applyDefaultIfMissing($writes, $current, 'header_show_fade_overlay', 'true');
+		$this->applyDefaultIfMissing($writes, $current, 'footer_show_fade_overlay', 'false');
 		$this->applyDefaultIfMissing($writes, $current, 'header_priority_mode', self::DEFAULT_HEADER_PRIORITY_MODE);
 		$this->applyDefaultIfMissing($writes, $current, 'show_both_order', self::DEFAULT_SHOW_BOTH_ORDER);
 		$this->applyDefaultIfMissing($writes, $current, 'header_basename_display_mode', self::DEFAULT_BASENAME_DISPLAY_MODE);
@@ -204,7 +278,8 @@ class Config {
 		$this->applyDefaultIfMissing($writes, $current, 'global_footer_apply_mode', self::DEFAULT_GLOBAL_FOOTER_APPLY_MODE);
 		$this->applyDefaultIfMissing($writes, $current, 'global_footer_scope_mode', self::DEFAULT_GLOBAL_FOOTER_SCOPE_MODE);
 		$this->applyDefaultIfMissing($writes, $current, 'global_footer_scope_path', '');
-		$this->applyDefaultIfMissing($writes, $current, 'global_footer_content', '');
+		$this->applyDefaultIfMissing($writes, $current, 'global_footer_scope_paths', '[]');
+		$this->applyDefaultIfMissing($writes, $current, 'global_footer_content', self::DEFAULT_GLOBAL_FOOTER_CONTENT);
 
 		if ($current['global_footer_mode'] !== '') {
 			$legacy = strtolower(trim($current['global_footer_mode']));
@@ -250,21 +325,18 @@ class Config {
 			}
 		}
 
-		if ($current['global_footer_root_paths'] === '') {
-			$legacyRootPath = $this->normalizeFolderPathForConfig($current['global_footer_root_path']);
-			$paths = $legacyRootPath === '' ? [] : [$legacyRootPath];
-			$encodedPaths = json_encode($paths);
-			if ($encodedPaths !== $current['global_footer_root_paths']) {
-				$writes['global_footer_root_paths'] = $encodedPaths;
-				$current['global_footer_root_paths'] = $encodedPaths;
-			}
-		} else {
-			$paths = $this->decodeFolderPathEntries($current['global_footer_root_paths']);
-			$encodedPaths = json_encode($paths);
-			if ($encodedPaths !== $current['global_footer_root_paths']) {
-				$writes['global_footer_root_paths'] = $encodedPaths;
-				$current['global_footer_root_paths'] = $encodedPaths;
-			}
+		$this->normalizeFolderPathListConfigKey($writes, $current, 'global_footer_root_paths', 'global_footer_root_path');
+		$this->normalizeFolderPathListConfigKey($writes, $current, 'global_footer_scope_paths', 'global_footer_scope_path');
+
+		if ($current['fileslist_header'] === '') {
+			$encodedHeaderDefaults = json_encode(self::DEFAULT_HEADER_BASENAME_ENTRIES);
+			$writes['fileslist_header'] = $encodedHeaderDefaults;
+			$current['fileslist_header'] = $encodedHeaderDefaults;
+		}
+		if ($current['fileslist_footer'] === '') {
+			$encodedFooterDefaults = json_encode(self::DEFAULT_FOOTER_BASENAME_ENTRIES);
+			$writes['fileslist_footer'] = $encodedFooterDefaults;
+			$current['fileslist_footer'] = $encodedFooterDefaults;
 		}
 
 		$headerEntries = $this->decodeBasenameEntries($current['fileslist_header']);
@@ -293,6 +365,30 @@ class Config {
 		}
 		$writes[$key] = $default;
 		$current[$key] = $default;
+	}
+
+	/**
+	 * @param array<string, string> $writes
+	 * @param array<string, string> $current
+	 */
+	private function normalizeFolderPathListConfigKey(array &$writes, array &$current, string $pathsKey, string $legacyPathKey): void {
+		if ($current[$pathsKey] === '') {
+			$legacyPath = $this->normalizeFolderPathForConfig($current[$legacyPathKey]);
+			$paths = $legacyPath === '' ? [] : [$legacyPath];
+			$encodedPaths = json_encode($paths);
+			if ($encodedPaths !== $current[$pathsKey]) {
+				$writes[$pathsKey] = $encodedPaths;
+				$current[$pathsKey] = $encodedPaths;
+			}
+			return;
+		}
+
+		$paths = $this->decodeFolderPathEntries($current[$pathsKey]);
+		$encodedPaths = json_encode($paths);
+		if ($encodedPaths !== $current[$pathsKey]) {
+			$writes[$pathsKey] = $encodedPaths;
+			$current[$pathsKey] = $encodedPaths;
+		}
 	}
 
 	private function deriveLegacyGlobalFooterMode(string $applyMode, string $scopeMode): string {

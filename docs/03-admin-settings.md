@@ -1,5 +1,17 @@
 # Admin Settings
 
+## Defaults nach frischer Installation
+
+- Native Workspace verstecken: **aus**
+- Header priority mode: **custom_first** (Header first)
+- Header: Editing **an**, Hoehen `30vh` / `50vh`, Fade **an**
+- Header basenames: `Header` (hidden + ignore case)
+- Footer: Editing **aus**, Hoehen `10vh` / `30vh`, Fade **aus**
+- Footer basenames: `Footer` (hidden + ignore case)
+- Global footer apply: **disabled**
+- Global footer markdown (Vorlage): `Copyright {{date.year}} | [{{nc.name}}]({{nc.url}})`
+- **Where to apply global footer** wird in der UI ausgeblendet, solange apply = `disabled`
+
 ## Header-Zone
 
 - **Allow editing with Nextcloud Text app**
@@ -38,17 +50,24 @@ Gleiche Einstellungen wie Header-Zone, separat konfigurierbar.
   - `override_all`
   - `if_missing`
 - **Where to apply global footer**
-  - `global` (ueberall)
-  - `subtree` (mehrere Root-Pfade)
-  - `folder` (genau ein Ordnerpfad)
+  - `global` (ueberall, Standard)
+  - `subtree` (mehrere Root-Pfade inkl. Unterordner)
+  - `folder` (mehrere exakte Ordnerpfade, **ohne** Unterordner)
+  - Wird nur angezeigt, wenn apply != `disabled`
 - **Subtree root folders**
-  - Mehrere Root-Pfade moeglich (nur bei Scope `subtree`)
-- **Folder path**
-  - Genau ein Zielordner (nur bei Scope `folder`)
+  - Mehrere Root-Pfade moeglich (nur bei Scope `subtree`; gilt auch in Unterordnern)
+- **Specific folders**
+  - Mehrere Zielordner (nur bei Scope `folder`; nur exakter Pfad-Match, keine Subfolder)
 - **Global footer markdown**
   - Direkter Markdown-Text in den Settings
 - **Show preview**
   - Auf-/zuklappbare Preview mit gleicher Variablenersetzung wie in der Files-Ansicht
+
+## Einstellungen zuruecksetzen
+
+- Button **Reset all settings to defaults** (Danger zone am Ende der Settings)
+- Bestaetigungsdialog vor dem Zuruecksetzen
+- Setzt alle Plugin-Keys auf Install-Defaults (inkl. Header/Footer-Basenames und Global-Footer-Markdown)
 
 ## Validierung und Benutzerfeedback
 
