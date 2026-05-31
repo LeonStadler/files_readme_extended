@@ -11,12 +11,16 @@ Complete project documentation is available in [`docs/`](./docs/README.md).
 - Separate configurable basenames for header and footer files
 - Ordered basename priority (top entry wins), including optional hidden and case-insensitive matching per basename
 - Per-zone basename display mode: render only highest-priority match (default) or all matching basenames
-- Empty-by-default basename configuration on fresh install
+- Install defaults include `Header` and `Footer` basenames (hidden + ignore-case enabled), and can be restored via admin reset
 - Native admin settings for workspace visibility, editability, zone heights, per-zone fade overlay, and header priority mode
 - Header priority matrix with deterministic behavior: `custom_first`, `native_first`, and `show_both` plus explicit `show_both` order
 - Global footer behavior is split into two independent settings:
   - **When**: disabled, always override, only if missing
-  - **Where**: everywhere, subtree, or one specific folder
+  - **Where**:
+    - `global`: everywhere (default)
+    - `subtree`: multiple root paths including subfolders via `global_footer_root_paths`
+    - `folder`: **Specific folders** with multiple exact paths via `global_footer_scope_paths` (no subfolder inheritance)
+- Admin danger zone includes a reset action (`POST /config/reset`) to restore installation defaults
 - Multi-folder subtree targeting for global footer (`global_footer_root_paths`) with optional folder picker in settings
 - Collapsible global-footer preview in settings with live (debounced) rendering
 - Collapsible template variable reference in settings with dynamic runtime examples
@@ -38,6 +42,9 @@ Complete project documentation is available in [`docs/`](./docs/README.md).
 ```bash
 npm install
 npm run lint
+npm run stylelint
 npm run test:unit
 npm run build
 ```
+
+For release validation, use the checklist in [`docs/08-release-checkliste.md`](./docs/08-release-checkliste.md).

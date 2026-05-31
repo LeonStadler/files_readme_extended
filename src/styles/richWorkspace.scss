@@ -27,7 +27,7 @@
   --files-readme-extended-focused-height: 50vh;
   padding: 0 50px;
   margin-bottom: -24px;
-  text-align: left;
+  text-align: start;
   max-height: 0;
   transition: max-height 0.5s cubic-bezier(0, 1, 0, 1);
   z-index: 61;
@@ -83,7 +83,7 @@
   width: 100%;
   box-sizing: border-box;
   max-height: calc(var(--files-readme-extended-collapsed-height, 30vh) - 50px);
-  padding-left: 10px;
+  padding-inline-start: 10px;
   padding-bottom: 10px;
 }
 
@@ -144,7 +144,7 @@
   position: absolute;
   z-index: 1;
   bottom: 0;
-  left: 0;
+  inset-inline-start: 0;
   pointer-events: none;
   background-image: linear-gradient(
     to bottom,

@@ -1,1 +1,19 @@
 node_modules
+
+# macOS / Windows
+.DS_Store
+**/.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Test / logs
+coverage/
+*.log
+
+# IDE
+.idea/
+.vscode/
