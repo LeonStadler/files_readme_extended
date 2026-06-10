@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.6 - 2026-06-02
+
+### Fixes
+
+- 2026-06-02: Optional markdown plugins (highlight.js, Mermaid, KaTeX) are registered only once per engine instance to prevent duplicate parser rules and flaky rendering (`src/components/MarkdownEngine.vue`).
+- 2026-06-02: Rendered markdown HTML is sanitized with DOMPurify before `v-html` assignment in files zones and admin preview (`src/utils/markdownSecurity.js`, `src/components/MarkdownEngine.vue`, `src/config.js`, `package.json`).
+- 2026-06-02: Zone refresh calls are serialized and file fetch errors are logged instead of failing silently (`src/view/ZoneView.vue`).
+- 2026-06-02: Legacy `global_footer_mode` is persisted again when written via admin API (`lib/Controller/ConfigController.php`).
+- 2026-06-02: Basename normalization now strips only `.md`/`.markdown` extensions to match actual file resolution (`src/utils/normalization.js`, `lib/Services/Config.php`, `docs/06-api-und-konfiguration.md`).
+
+### Chore
+
+- 2026-06-02: Removed unused `ignore_case_conflict` API handling and dead PHP helper; docs now describe automatic case-variant merging (`lib/Controller/ConfigController.php`, `src/config.js`, `docs/06-api-und-konfiguration.md`).
+- 2026-06-02: Extracted global footer resolution for testability and added unit tests for file selection, global footer scope, template variables, and HTML sanitization (`src/utils/globalFooter.js`, `tests/fileSelection.test.js`, `tests/globalFooter.test.js`, `tests/templateVariables.test.js`, `tests/markdownSecurity.test.js`).
+
 ## 0.5.5 - 2026-05-30
 
 ### Features

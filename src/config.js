@@ -1,7 +1,7 @@
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
 import MarkdownIt from 'markdown-it'
-import { hardenMarkdownLinks, sanitizeMarkdownHref } from './utils/markdownSecurity.js'
+import { hardenMarkdownLinks, sanitizeMarkdownHref, sanitizeMarkdownHtml } from './utils/markdownSecurity.js'
 import { normalizeBasename, normalizeFolderPath } from './utils/normalization.js'
 import { applyTemplateVariables, getTemplateVariableExamples } from './utils/templateVariables.js'
 
@@ -132,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		}
 		const rendered = applyTemplateVariables(content.value || '', buildTemplateContext())
 		preview.innerHTML = rendered.trim()
-			? markdown.render(rendered)
+			? sanitizeMarkdownHtml(markdown.render(rendered))
 			: '<p><em>Keine Vorschau verfügbar.</em></p>'
 	}
 
@@ -669,12 +669,6 @@ document.addEventListener('DOMContentLoaded', () => {
 				}).catch(() => {})
 			}).catch((error) => {
 				checkbox.checked = !checkbox.checked
-				const apiError = error?.response?.data?.error
-				const conflicts = error?.response?.data?.conflicts
-				if (apiError === 'ignore_case_conflict' && Array.isArray(conflicts) && conflicts.length > 0) {
-					showNotification(`Ignore case not possible: conflict with ${conflicts.join(', ')}`, 'error')
-					return
-				}
 				handleApiError(error, 'Case option could not be saved')
 			})
 		})
@@ -734,15 +728,6 @@ document.addEventListener('DOMContentLoaded', () => {
 					const apiError = error?.response?.data?.error
 					if (apiError === 'duplicate_basename') {
 						showNotification(`Basename ${normalizedBasename} already exists`, 'error')
-						return
-					}
-					if (apiError === 'ignore_case_conflict') {
-						const conflicts = error?.response?.data?.conflicts
-						if (Array.isArray(conflicts) && conflicts.length > 0) {
-							showNotification(`Basename conflicts with ignore-case entry: ${conflicts.join(', ')}`, 'error')
-							return
-						}
-						showNotification('Ignore case conflict with existing basename', 'error')
 						return
 					}
 					handleApiError(error, 'Basename could not be added')

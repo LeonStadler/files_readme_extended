@@ -480,6 +480,7 @@ class ConfigController extends Controller {
 	}
 
 	private function applyLegacyGlobalFooterMode(string $mode): void {
+		$this->config->setAppValue('global_footer_mode', $mode);
 		if ($mode === 'disabled') {
 			$this->config->setAppValue('global_footer_apply_mode', 'disabled');
 			$this->config->setAppValue('global_footer_scope_mode', 'global');
@@ -552,26 +553,6 @@ class ConfigController extends Controller {
 				continue;
 			}
 			if (($entry['ignoreCase'] ?? false) !== true) {
-				continue;
-			}
-			$conflicts[] = $name;
-		}
-
-		sort($conflicts, SORT_NATURAL | SORT_FLAG_CASE);
-		return array_values(array_unique($conflicts));
-	}
-
-	/**
-	 * @param array<int, array{name: string, allowHidden: bool, ignoreCase: bool}> $entries
-	 * @return array<int, string>
-	 */
-	private function collectCaseConflictsForIgnoreCaseToggle(array $entries, string $basename): array {
-		$needle = strtolower($basename);
-		$conflicts = [];
-
-		foreach ($entries as $entry) {
-			$name = (string)($entry['name'] ?? '');
-			if ($name === '' || strtolower($name) !== $needle || $name === $basename) {
 				continue;
 			}
 			$conflicts[] = $name;

@@ -13,7 +13,7 @@ import markdownitimsize from 'markdown-it-imsize'
 import markdownitreplacelink from 'markdown-it-replace-link'
 import markdownittasklist from 'markdown-it-task-lists'
 import markdownittocdoneright from 'markdown-it-toc-done-right'
-import { hardenMarkdownLinks, sanitizeMarkdownHref } from '../utils/markdownSecurity.js'
+import { hardenMarkdownLinks, sanitizeMarkdownHref, sanitizeMarkdownHtml } from '../utils/markdownSecurity.js'
 
 export default {
 	name: 'MarkdownEngine',
@@ -53,6 +53,8 @@ export default {
 	},
 
 	created() {
+		this.optionalPluginPromises = {}
+
 		const slugify = (value) => `md-${encodeURIComponent(String(value).trim().toLowerCase().replace(/\s+/g, '-'))}`
 
 		this.converter = markdownit({
@@ -140,7 +142,15 @@ export default {
 
 		async renderMarkdown() {
 			await this.loadOptionalPlugins(this.converter)
-			return this.converter.render(this.content)
+			const html = this.converter.render(this.content)
+			return sanitizeMarkdownHtml(html)
+		},
+
+		ensureOptionalPlugin(name, loader) {
+			if (!this.optionalPluginPromises[name]) {
+				this.optionalPluginPromises[name] = loader()
+			}
+			return this.optionalPluginPromises[name]
 		},
 
 		async loadOptionalPlugins(converter) {
@@ -148,28 +158,36 @@ export default {
 
 			if (this.content.includes('```')) {
 				loaders.push(
-					import('markdown-it-highlightjs').then((module) => {
-						import('highlight.js/styles/github.css')
-						converter.use(module.default)
-					}),
+					this.ensureOptionalPlugin('highlight', () => (
+						import('markdown-it-highlightjs').then((module) => {
+							import('highlight.js/styles/github.css')
+							converter.use(module.default)
+						})
+					)),
 				)
 			}
 
 			const hasMermaidSyntax = this.content.match(/(gantt|sequenceDiagram|graph (?:TB|BT|RL|LR|TD))/) !== null
 			if (hasMermaidSyntax && this.mode === 'private') {
 				loaders.push(
-					import('@wekanteam/markdown-it-mermaid').then((module) => {
-						converter.use(module.default)
-					}),
+					this.ensureOptionalPlugin('mermaid', () => (
+						import('@wekanteam/markdown-it-mermaid').then((module) => {
+							converter.use(module.default)
+						})
+					)),
 				)
 			}
 
 			if (this.content.includes('$')) {
-				loaders.push(import('katex'))
 				loaders.push(
-					import('@vscode/markdown-it-katex').then((module) => {
-						converter.use(module.default)
-					}),
+					this.ensureOptionalPlugin('katex', () => (
+						Promise.all([
+							import('katex'),
+							import('@vscode/markdown-it-katex'),
+						]).then(([, katexModule]) => {
+							converter.use(katexModule.default)
+						})
+					)),
 				)
 			}
 

@@ -1,4 +1,37 @@
+import DOMPurify from 'dompurify'
+
 const DISALLOWED_PROTOCOL_PATTERN = /^\s*(?:javascript|data|vbscript|file|blob):/i
+const MARKDOWN_HTML_ALLOWED_ATTR = [
+	'align',
+	'alt',
+	'checked',
+	'class',
+	'colspan',
+	'data-processed',
+	'disabled',
+	'height',
+	'href',
+	'id',
+	'rel',
+	'rowspan',
+	'src',
+	'style',
+	'target',
+	'title',
+	'type',
+	'width',
+]
+
+/**
+ * @param html
+ */
+export function sanitizeMarkdownHtml(html) {
+	return DOMPurify.sanitize(html, {
+		USE_PROFILES: { html: true, svg: true, mathMl: true },
+		ADD_ATTR: MARKDOWN_HTML_ALLOWED_ATTR,
+	})
+}
+
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
 const MARKDOWN_ESCAPE_PATTERN = /[\\`*_{}[\]()#+\-!|<>]/g
 

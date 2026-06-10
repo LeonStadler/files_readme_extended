@@ -1,6 +1,6 @@
 import MarkdownIt from 'markdown-it'
 import { describe, expect, it } from 'vitest'
-import { hardenMarkdownLinks, sanitizeMarkdownHref, sanitizeTemplateValue } from '../src/utils/markdownSecurity.js'
+import { hardenMarkdownLinks, sanitizeMarkdownHref, sanitizeMarkdownHtml, sanitizeTemplateValue } from '../src/utils/markdownSecurity.js'
 
 describe('sanitizeTemplateValue', () => {
 	it('escapes markdown control characters', () => {
@@ -29,5 +29,13 @@ describe('hardenMarkdownLinks', () => {
 		expect(html).toContain('href="https://example.com"')
 		expect(html).toContain('rel="noopener noreferrer nofollow"')
 		expect(html).toContain('target="_blank"')
+	})
+})
+
+describe('sanitizeMarkdownHtml', () => {
+	it('removes script tags from rendered markdown html', () => {
+		const html = sanitizeMarkdownHtml('<p>safe</p><script>alert(1)</script>')
+		expect(html).toContain('<p>safe</p>')
+		expect(html).not.toContain('<script')
 	})
 })

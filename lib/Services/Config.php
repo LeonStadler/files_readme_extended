@@ -98,7 +98,7 @@ class Config {
 
 	public function normalizeBasenameForConfig(string $value): string {
 		$basename = trim($value);
-		$basename = preg_replace('/\.(md|markdown|adoc|asciidoc|html?)$/i', '', $basename) ?? $basename;
+		$basename = preg_replace('/\.(md|markdown)$/i', '', $basename) ?? $basename;
 		$basename = preg_replace('/^\.+/', '', $basename) ?? $basename;
 		$basename = preg_replace('/[^a-zA-Z0-9._-]/', '', $basename) ?? '';
 		return $basename;

@@ -23,6 +23,7 @@ import EditableMarkdownZone from '../components/EditableMarkdownZone.vue'
 import logger from '../logger.js'
 import { normalizePath } from '../utils/constants.js'
 import { electNodesByBasenames, getConfiguredBasenames } from '../utils/fileSelection.js'
+import { resolveGlobalFooter } from '../utils/globalFooter.js'
 import { createTimeoutSignal, listDirectoryDav } from '../utils/listDirectoryDav.js'
 import { applyTemplateVariables as renderTemplateVariables } from '../utils/templateVariables.js'
 import { isTextEditorAvailable } from '../utils/textEditor.js'
@@ -55,6 +56,7 @@ export default {
 			renderedContent: '',
 			cachedContents: null,
 			textEditorForcedOff: false,
+			refreshToken: 0,
 		}
 	},
 	computed: {
@@ -168,19 +170,30 @@ export default {
 	},
 	methods: {
 		async refresh() {
-			const state = await this.fillContent()
-			this.content = state.content
-			this.renderedContent = renderTemplateVariables(state.content, {
-				path: this.normalizedPath,
-				node: state.node,
-				renderContext: this.renderContext,
-				currentUser: loadState('core', 'user', {}),
-				runtimeNc: {
-					name: OCA?.Theming?.name || OC?.theme?.name || '',
-					slogan: OCA?.Theming?.slogan || OC?.theme?.slogan || '',
-					url: window?.location?.origin || '',
-				},
-			})
+			const token = ++this.refreshToken
+			try {
+				const state = await this.fillContent()
+				if (token !== this.refreshToken) {
+					return
+				}
+				this.content = state.content
+				this.renderedContent = renderTemplateVariables(state.content, {
+					path: this.normalizedPath,
+					node: state.node,
+					renderContext: this.renderContext,
+					currentUser: loadState('core', 'user', {}),
+					runtimeNc: {
+						name: OCA?.Theming?.name || OC?.theme?.name || '',
+						slogan: OCA?.Theming?.slogan || OC?.theme?.slogan || '',
+						url: window?.location?.origin || '',
+					},
+				})
+			} catch (error) {
+				if (token !== this.refreshToken) {
+					return
+				}
+				logger.error('[' + this.zone + '] refresh failed for ' + this.normalizedPath, { error })
+			}
 		},
 		async fillContent() {
 			const electedFiles = await this.getElectedFiles()
@@ -296,46 +309,25 @@ export default {
 
 			const cacheKey = selectedNode?.etag || selectedNode?.mtime || Date.now()
 			url += (url.includes('?') ? '&' : '?') + `frxv=${encodeURIComponent(String(cacheKey))}`
-			const response = await axios.get(url)
-			return String(response.data || '')
+			try {
+				const response = await axios.get(url)
+				return String(response.data || '')
+			} catch (error) {
+				logger.debug('[' + this.zone + '] getFile failed for ' + selectedFileName, { error })
+				return ''
+			}
 		},
 		resolveGlobalFooter(localSelection) {
-			if (!this.globalFooterContent || this.zone !== 'footer') {
-				return null
-			}
-
-			const applyMode = this.globalFooterApplyMode
-			if (applyMode === 'disabled') {
-				return null
-			}
-
-			const currentPath = normalizePath(this.path)
-			const scopeMode = this.globalFooterScopeMode
-			let scopeMatches = true
-			if (scopeMode === 'subtree') {
-				scopeMatches = this.globalFooterRootPaths.some((rootPath) => (
-					rootPath === '/'
-					|| currentPath === rootPath
-					|| currentPath.startsWith(rootPath + '/')
-				))
-			}
-			if (scopeMode === 'folder') {
-				scopeMatches = this.globalFooterScopePaths.some((scopePath) => currentPath === scopePath)
-			}
-			if (!scopeMatches) {
-				return null
-			}
-			if (applyMode === 'if_missing' && localSelection) {
-				return null
-			}
-			if (applyMode === 'override_all' || applyMode === 'if_missing') {
-				return {
-					fileName: '__global_footer__',
-					content: this.globalFooterContent,
-				}
-			}
-
-			return null
+			return resolveGlobalFooter({
+				zone: this.zone,
+				path: this.path,
+				globalFooterContent: this.globalFooterContent,
+				globalFooterApplyMode: this.globalFooterApplyMode,
+				globalFooterScopeMode: this.globalFooterScopeMode,
+				globalFooterScopePaths: this.globalFooterScopePaths,
+				globalFooterRootPaths: this.globalFooterRootPaths,
+				localSelection,
+			})
 		},
 	},
 }

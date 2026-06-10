@@ -8,7 +8,7 @@ Adds configurable markdown header and footer zones to folder views in Nextcloud 
 The app supports private files and public shares, native text-editor integration with preview fallback,
 and a dedicated admin settings page for filenames and zone behavior.
 ]]></description>
-	<version>0.5.5</version>
+	<version>0.5.6</version>
 	<licence>agpl</licence>
 	<author mail="contact@leon-stadler.com" homepage="https://github.com/LeonStadler">Leon Stadler</author>
 	<namespace>FilesReadmeExtended</namespace>

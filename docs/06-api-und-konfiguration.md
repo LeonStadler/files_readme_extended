@@ -24,16 +24,18 @@ Basis: `/apps/files_readme_extended`
 ## Wichtige API-Fehlercodes
 
 - `duplicate_basename` (409)
-- `ignore_case_conflict` (409, inkl. Konfliktliste)
 - `invalid`, `invalid_boolean`, `invalid_enum`, `invalid_height`, `invalid_path`
+
+Hinweis: Case-Varianten werden beim Hinzufuegen und beim Aktivieren von `ignoreCase` serverseitig automatisch zusammengefuehrt (`merged: true`), statt mit `409` abgelehnt zu werden.
 
 ## Serverseitige Normalisierung
 
 - Basenames werden serverseitig einheitlich normalisiert:
   - `trim`
   - fuehrende Punkte entfernen
-  - bekannte Dateiendungen entfernen (`md`, `markdown`, `adoc`, `asciidoc`, `htm`, `html`)
+  - Markdown-Dateiendungen entfernen (`md`, `markdown`)
   - nur `[a-zA-Z0-9._-]` erlauben
+- Aufgeloest werden ausschliesslich `.md`- und `.markdown`-Dateien im Ordner.
 - `global_footer_root_path` und `global_footer_root_paths` werden serverseitig normalisiert:
   - redundante Slashes werden reduziert
   - `.`-Segmente werden entfernt

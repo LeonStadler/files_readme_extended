@@ -1,4 +1,4 @@
-const BASENAME_EXTENSION_PATTERN = /\.(md|markdown|adoc|asciidoc|html?)$/i
+const BASENAME_EXTENSION_PATTERN = /\.(md|markdown)$/i
 const BASENAME_ALLOWED_CHARS_PATTERN = /[^a-zA-Z0-9._-]/g
 
 function stripControlChars(value) {
