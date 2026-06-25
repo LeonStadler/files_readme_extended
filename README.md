@@ -1,4 +1,4 @@
-# Nextcloud APP readme_extended
+# Nextcloud App Readme Extended
 
 Nextcloud app that renders configurable markdown header and footer zones in the files list.
 
